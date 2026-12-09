@@ -8,6 +8,7 @@ export type WorkspaceContext = {
   tenantName: string | null;
   memberships: { tenantId: string; tenantName: string; role: StaffRole }[];
   defaultRoute: string;
+  needsActivation?: boolean;
 };
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
