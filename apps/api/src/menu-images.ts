@@ -1,19 +1,13 @@
 import { Router, raw } from "express";
 import { and, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
 import sharp from "sharp";
 import { db } from "./db";
 import { menuImage } from "./schema";
 import { changed, fail, route, scopeFor } from "./menu-helpers";
+import {storeMenuImage,loadMenuImage,removeMenuImage} from "./media-storage";
 
 export const imageRouter=Router();
-function imageDirectory() {
-  if (process.env.NODE_ENV==="production" && !process.env.MEDIA_LOCAL_DIR)
-    fail(503,"MEDIA_STORAGE_NOT_CONFIGURED","Configure a persistent MEDIA_LOCAL_DIR volume to upload images.");
-  return path.resolve(process.env.MEDIA_LOCAL_DIR??"./.data/menu-images");
-}
 imageRouter.post("/",raw({type:["image/jpeg","image/png","image/webp"],limit:"6mb"}),route(async(req,res)=>{
   const scope=await scopeFor(req,true);
   const mime=req.headers["content-type"]?.split(";")[0]?.trim();
@@ -34,16 +28,16 @@ imageRouter.post("/",raw({type:["image/jpeg","image/png","image/webp"],limit:"6m
     if(err instanceof Error && "status" in err)throw err;
     fail(400,"INVALID_IMAGE","Could not decode the image. Try another photo.");
   }
-  const id=randomUUID(), key=id+".webp",target=path.join(imageDirectory(),key);
-  await mkdir(imageDirectory(),{recursive:true});
-  await writeFile(target,bytes,{flag:"wx"});
+  const id=randomUUID(), key=id+".webp";
+  try { await storeMenuImage(key,bytes); }
+  catch { fail(503,"MEDIA_STORAGE_UNAVAILABLE","Photo storage is unavailable."); }
   try{
     await db.transaction(async tx=>{
       await tx.insert(menuImage).values({id,tenantId:scope.tenantId,locationId:scope.locationId,
         storageKey:key,contentType:"image/webp",byteLength:bytes.length});
       await changed(tx,scope,"menu.image_uploaded",{imageId:id,bytes:bytes.length});
     });
-  }catch(err){await unlink(target).catch(()=>undefined);throw err;}
+  }catch(err){await removeMenuImage(key).catch(()=>undefined);throw err;}
   res.status(201).json({id,url:"/api/menu/images/"+id,bytes:bytes.length,contentType:"image/webp"});
 }));
 imageRouter.get("/:id",route(async(req,res)=>{
@@ -53,8 +47,8 @@ imageRouter.get("/:id",route(async(req,res)=>{
     eq(menuImage.tenantId,scope.tenantId),eq(menuImage.locationId,scope.locationId))).limit(1);
   if(!image)fail(404,"NOT_FOUND","Photo not found.");
   let bytes:Buffer;
-  try {bytes=await readFile(path.join(imageDirectory(),image.storageKey));}
-  catch {fail(404,"IMAGE_NOT_FOUND","Photo storage is unavailable. Check MEDIA_LOCAL_DIR.");}
+  try {bytes=await loadMenuImage(image.storageKey);}
+  catch {fail(503,"MEDIA_STORAGE_UNAVAILABLE","Photo storage is unavailable.");}
   res.setHeader("Content-Type","image/webp");
   res.setHeader("Cache-Control","private, max-age=300");
   res.setHeader("X-Content-Type-Options","nosniff");
