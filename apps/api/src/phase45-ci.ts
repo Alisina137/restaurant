@@ -153,7 +153,7 @@ async function main(){
   "Platform-initiated owner recovery revokes all old owner sessions");
 
  const activeSessions=await db.select().from(restaurantSession).where(eq(restaurantSession.userId,ownerRow!.id));
- assert.ok(activeSessions.length>=1);
+ assert.equal(activeSessions.length,0,"Owner recovery must revoke all old restaurant-bound sessions");
  console.info("PASS P45 provisioned security: platform-only restaurant, one-time owner & waiter, scoped role/restaurant, bound sessions, both credentials rotated, legacy preserved.");
 }
 main().then(async()=>pool.end()).catch(async error=>{console.error(error);await pool.end();process.exitCode=1;});
