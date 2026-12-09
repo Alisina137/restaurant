@@ -58,7 +58,7 @@ async function main(){
  const [ownerRow]=await db.select({id:user.id,email:user.email,verified:user.emailVerified})
   .from(user).where(eq(user.username,restaurantLoginUsername(slug,payload.ownerUsername))).limit(1);
  assert.ok(ownerRow?.email.endsWith("@provisioned.dineflow.invalid"));
- assert.equal(ownerRow.verified,true);
+ assert.equal(ownerRow!.verified,true);
  assert.equal((await req("/api/platform/provisioning/restaurants","POST",payload,platform)).status,409,
   "Cannot register the same restaurant code twice");
  const cookie=await loginName(initial.owner.username,initial.owner.temporaryPassword);
