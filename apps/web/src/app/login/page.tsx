@@ -52,6 +52,12 @@ export default function LoginPage(){
    if(inviteNext){router.replace(inviteNext);return;}
    try{
      const context=await getContext();
+     if(platformMode&&context.role!=="platform_admin"){
+       await authClient.signOut();
+       setError(locale==="en"?"Platform administrator account required.":locale==="fa-AF"?
+         "حساب مدیر پلتفرم لازم است.":"د پلاتفورم مدیر حساب اړین دی.");
+       return;
+     }
      router.replace(context.defaultRoute);
    }catch(e){
      if(e instanceof ApiError&&e.status===403)setError(t(locale,"noMembership"));
