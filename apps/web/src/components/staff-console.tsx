@@ -13,6 +13,7 @@ import {useInteraction} from "./ui/interaction-provider";
 import {useDialogFocus} from "./ui/use-dialog-focus";
 import {InlineFeedback,PageControls,FilterSelect,SearchInput} from "./ui/interaction-controls";
 import {LoadingSkeleton} from "./ui/design-system";
+import {ProvisionEmployeePanel} from "./provisioning-console";
 
 const roles:StaffRole[]=["owner","manager","waiter","kitchen","cashier"];
 type Member={id:string;userId:string;name:string;email:string;role:StaffRole;status:"active"|"disabled";createdAt:string};
@@ -165,6 +166,7 @@ export function StaffConsole({tab}:{tab:Tab}){
   setRoleFilter("all");setStatusFilter("all");setDeliveryFilter("all");}
  const editedDirty=!!editing&&(editing.role!==nextRole||editing.status!==nextStatus);
  return <div className="content-stack p22-staff-console">
+  {owner&&tab==="directory"&&<ProvisionEmployeePanel locale={locale} afterCreate={()=>void load(true)}/>}
   <header className="page-heading"><div>
    <div className="eyebrow">DINEFLOW / {p2(locale,"restaurant")} / {p2(locale,"team")}</div>
    <h1>{p2(locale,"team")}</h1><p>{s22(locale,"teamOverviewHint")}</p></div>
