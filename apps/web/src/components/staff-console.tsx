@@ -242,7 +242,10 @@ export function StaffConsole({tab}:{tab:Tab}){
         <Status tone={person.status}>{p2(locale,person.status)}</Status></div>
        <div className="p22-member-actions">{canEdit(person)?
         <button type="button" className="button button-small" disabled={busy}
-         onClick={()=>startEdit(person)}><UserRoundCog size={16}/>{s22(locale,"edit")}</button>:
+         onClick={()=>startEdit(person)}><UserRoundCog size={16}/>{s22(locale,"edit")}</button>
+        {owner&&person.status==="active"&&person.role!=="owner"&&
+         <ResetProvisionedCredentials locale={locale} employeeUserId={person.userId}/>}
+:
         <span className="p22-restricted"><LockKeyhole size={15}/>{s22(locale,"roleProtected")}</span>}</div>
       </article>):<div className="p22-empty"><UsersRound size={30}/>
        <h3>{s22(locale,hasFilters?"emptySearch":"noStaff")}</h3>
