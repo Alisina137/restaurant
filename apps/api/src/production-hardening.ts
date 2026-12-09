@@ -32,7 +32,7 @@ export function validateProductionEnvironment(env:NodeJS.ProcessEnv=process.env)
     parsed.hostname==="127.0.0.1"||parsed.hostname==="0.0.0.0"||value.includes("*"))
    throw new Error(label+" must use a public HTTPS origin without wildcards or credentials.");
  }
- if(smtp && env.SMTP_PORT && (!/^\\d+$/.test(env.SMTP_PORT)||Number(env.SMTP_PORT)<1||Number(env.SMTP_PORT)>65535))
+ if(smtp && env.SMTP_PORT && (!Number.isInteger(Number(env.SMTP_PORT))||Number(env.SMTP_PORT)<1||Number(env.SMTP_PORT)>65535))
   throw new Error("SMTP_PORT must be a valid TCP port.");
  if(env.S3_ENDPOINT){
   let endpoint:URL;
