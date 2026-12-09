@@ -31,7 +31,7 @@ for(const x of [
  'auth.api.changePassword','currentPassword,newPassword,revokeOtherSessions:true',
  'rotationRequired:false','eq(tenantMembership.status,"active")',
  'eq(restaurantSession.sessionId,caller.session.id)',
- 'if(issued.rotationRequired)', 'failure(res,428,'
+ 'if(issued?.rotationRequired)', 'failure(res,428,'
 ]){if(x==='scope')continue;assert.ok(provision.includes(x),"Missing provisioning security "+x);}
 assert.ok(context.includes("needsActivation:")&&context.includes("provisioned[0]")&&
  context.includes('"/activate-account"'));
