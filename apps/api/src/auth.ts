@@ -5,7 +5,7 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { expo } from "@better-auth/expo";
 import { db } from "./db";
 import * as schema from "./schema";
-import { publicWebURL, sendEmail } from "./email";
+import { sendEmail } from "./email";
 
 if (!process.env.BETTER_AUTH_SECRET || process.env.BETTER_AUTH_SECRET.length < 32) {
   throw new Error("BETTER_AUTH_SECRET must be at least 32 characters");
@@ -41,7 +41,7 @@ export const auth = betterAuth({
       // The callback goes to the public web entry. No account is promoted without verified email.
       await sendEmail(user.email, "Verify your DineFlow email",
         "Use this one-time link to verify your email:\n" + url +
-        "\n\nAfter verifying, return to " + publicWebURL("/onboarding/restaurant") + "."
+        "\n\nAfter verifying, return to your DineFlow application."
       );
     }
   },

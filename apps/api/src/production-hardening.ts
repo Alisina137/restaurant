@@ -6,18 +6,38 @@ import {httpPerformanceMonitor} from "./phase36-performance";
 /** Fail closed on unsafe deployment configuration, without affecting local Expo/Next development. */
 export function validateProductionEnvironment(env:NodeJS.ProcessEnv=process.env):void{
  if(env.NODE_ENV!=="production")return;
- const missing=["DATABASE_URL","BETTER_AUTH_SECRET","BETTER_AUTH_URL","PUBLIC_WEB_URL",
-  "TRUSTED_ORIGINS","RESEND_API_KEY","MAIL_FROM","MEDIA_LOCAL_DIR"].filter(key=>!env[key]?.trim());
+ const required=["DATABASE_URL","BETTER_AUTH_SECRET","BETTER_AUTH_URL","TRUSTED_ORIGINS","MAIL_FROM"];
+ // The API can serve mobile clients without a separately deployed web frontend.
+ // A public web URL must be configured before issuing web-only recovery links.
+ if(env.PUBLIC_WEB_URL)required.push("PUBLIC_WEB_URL");
+ const smtp=env.MAIL_MODE==="smtp";
+ const resend=env.MAIL_MODE==="resend"||(!env.MAIL_MODE&&!!env.RESEND_API_KEY);
+ if(smtp)required.push("SMTP_HOST","SMTP_USER","SMTP_PASSWORD");
+ else if(resend)required.push("RESEND_API_KEY");
+ else throw new Error("Production email provider missing: configure SMTP or Resend.");
+ if(env.S3_BUCKET||env.S3_ENDPOINT||env.S3_ACCESS_KEY_ID||env.S3_SECRET_ACCESS_KEY)
+  required.push("S3_BUCKET","S3_ENDPOINT","S3_REGION","S3_ACCESS_KEY_ID","S3_SECRET_ACCESS_KEY");
+ else required.push("MEDIA_LOCAL_DIR");
+ const missing=required.filter(key=>!env[key]?.trim());
  if(missing.length)throw new Error("Production configuration missing: "+missing.join(", "));
  if((env.BETTER_AUTH_SECRET??"").length<32)throw new Error("Production auth secret is too short.");
  if(env.DEV_EMAIL_DELIVERY==="console")throw new Error("Development email delivery cannot run in production.");
- for(const [label,value] of [["BETTER_AUTH_URL",env.BETTER_AUTH_URL!],["PUBLIC_WEB_URL",env.PUBLIC_WEB_URL!],
-  ...env.TRUSTED_ORIGINS!.split(",").map(origin=>["TRUSTED_ORIGINS",origin.trim()]) ] as [string,string][]){
+ for(const [label,value] of [["BETTER_AUTH_URL",env.BETTER_AUTH_URL!],
+  ...(env.PUBLIC_WEB_URL?[["PUBLIC_WEB_URL",env.PUBLIC_WEB_URL]]:[]),
+  ...(env.TRUSTED_ORIGINS?env.TRUSTED_ORIGINS.split(",").map(origin=>["TRUSTED_ORIGINS",origin.trim()]):[]) ] as [string,string][]){
   let parsed:URL;
   try{parsed=new URL(value);}catch{throw new Error(label+" must be a valid HTTPS URL.");}
   if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.hostname==="localhost"||
     parsed.hostname==="127.0.0.1"||parsed.hostname==="0.0.0.0"||value.includes("*"))
    throw new Error(label+" must use a public HTTPS origin without wildcards or credentials.");
+ }
+ if(smtp && env.SMTP_PORT && (!Number.isInteger(Number(env.SMTP_PORT))||Number(env.SMTP_PORT)<1||Number(env.SMTP_PORT)>65535))
+  throw new Error("SMTP_PORT must be a valid TCP port.");
+ if(env.S3_ENDPOINT){
+  let endpoint:URL;
+  try{endpoint=new URL(env.S3_ENDPOINT);}catch{throw new Error("S3_ENDPOINT must be a valid HTTPS URL.");}
+  if(endpoint.protocol!=="https:"||endpoint.username||endpoint.password)
+   throw new Error("S3_ENDPOINT must be a valid HTTPS URL.");
  }
  if(env.TRUST_PROXY_HOPS && !/^[1-3]$/.test(env.TRUST_PROXY_HOPS))
   throw new Error("TRUST_PROXY_HOPS must be 1–3, configured only behind a trusted proxy.");
