@@ -6,6 +6,7 @@ import {and,eq} from "drizzle-orm";
 import {randomBytes,randomUUID} from "node:crypto";
 import {auth} from "./auth";
 import {contextFor} from "./context";
+import {legacyFixtureMode} from "./restaurant-provisioning-policy";
 import {db} from "./db";
 import {assertCapacity} from "./phase12-entitlements";
 import {account,auditEvent,location,platformAdmin,provisionedAccount,
@@ -225,13 +226,21 @@ export async function enforceRestaurantSession(req:Request,res:Response,next:Nex
   if(!caller){next();return;}
   const [issued]=await db.select().from(provisionedAccount)
    .where(eq(provisionedAccount.userId,caller.user.id)).limit(1);
-  if(!issued){next();return;}
+  // Preserve historical disposable CI fixtures; in any real deployment,
+  // legacy signed-in employees must ALSO bind their session to a restaurant.
+  // A valid password alone is insufficient to access a restaurant's data.
+  if(!issued&&legacyFixtureMode()){next();return;}
+  const ctx=await contextFor({id:caller.user.id,name:caller.user.name,
+   email:caller.user.email});
+  if(ctx?.role==="platform_admin"){next();return;}
+  if(!ctx?.tenantId){next();return;} // original API enforces membership
+  const target=issued?.tenantId??ctx.tenantId;
   const [bound]=await db.select().from(restaurantSession)
    .where(and(eq(restaurantSession.sessionId,caller.session.id),
     eq(restaurantSession.userId,caller.user.id),
-    eq(restaurantSession.tenantId,issued.tenantId))).limit(1);
+    eq(restaurantSession.tenantId,target))).limit(1);
   if(!bound){failure(res,428,"RESTAURANT_SELECTION_REQUIRED","Select your assigned restaurant first.");return;}
-  if(issued.rotationRequired){
+  if(issued?.rotationRequired){
    failure(res,428,"ACTIVATION_REQUIRED","Change your one-time username and password first.");return;
   }
   next();
