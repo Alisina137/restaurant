@@ -98,8 +98,8 @@ async function main(){
  assert.equal(created.restaurant,slug);
  assert.equal(created.employee.username,employee.username);
  assert.ok(created.employee.temporaryPassword.length>=20);
- assert.equal((await req("/api/tenant/provisioning/employees","POST",employee,oldOwner)).status,409,
-  "Employee username globally unique within restaurant namespace");
+ assert.equal((await req("/api/tenant/provisioning/employees","POST",employee,ownerCookie)).status,409,
+  "Duplicate username in the same restaurant is rejected");
  const waiter=await loginName(created.employee.username,created.employee.temporaryPassword);
  assert.equal((await req("/api/restaurant-access/bind","POST",{restaurant:"demo-restaurant"},waiter)).status,403);
  await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},waiter),200);
