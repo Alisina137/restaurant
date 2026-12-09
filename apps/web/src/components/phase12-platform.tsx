@@ -4,6 +4,7 @@ import Link from "next/link";
 import {ArrowUpRight,BadgeCheck,Banknote,BookOpen,Building2,ClipboardCheck,
  CreditCard,FileText,Headphones,History,Plus,RefreshCw,Settings2,ShieldCheck,TicketCheck,UsersRound} from "lucide-react";
 import {useWorkspace} from "./workspace-provider";
+import {ResetProvisionedCredentials} from "./provisioning-console";
 import {SaasConversation} from "./phase12-tenant";
 import {useSaasData,postSaas} from "@/lib/phase12-api";
 import {p12} from "@/lib/phase12-copy";
@@ -93,6 +94,8 @@ export function PlatformTenantDetail({id}:{id:string}){
  return <div className="content-stack p12-console">
  <Header title={d.data?.restaurant.name??p12(locale,"tenantName")} desc={p12(locale,"privateNote")}/>
  <Link className="button" href="/platform/restaurants">{p12(locale,"back")}</Link>
+ <section className="settings-card"><h3>{locale==="en"?"Owner account recovery":locale==="fa-AF"?"بازیابی حساب مالک":"د مالک حساب بیا رغونه"}</h3>
+  <ResetProvisionedCredentials locale={locale} restaurantId={id}/></section>
  <Display error={error||d.error||plans.error} notice={notice}/>
  {d.data&&<div className="p12-split"><section className="settings-card p12-panel">
   <div className="section-heading"><h2>{d.data.restaurant.name}</h2><span className="data-badge">{d.data.restaurant.status}</span></div>
