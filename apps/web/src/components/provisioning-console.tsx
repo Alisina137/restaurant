@@ -137,3 +137,46 @@ export function ProvisionEmployeePanel({locale,afterCreate}:{locale:Locale;after
    </form>}
  </section>;
 }
+
+/** Recovery is owner- or platform-initiated and revokes every old session.
+ * One-time credentials are never stored in browser persistence or displayed
+ * again after this component is closed. */
+export function ResetProvisionedCredentials({locale,restaurantId,employeeUserId}:{
+ locale:Locale;restaurantId?:string;employeeUserId?:string;
+}){
+ const [issued,setIssued]=useState<{restaurant:string;credentials:Credentials}|null>(null),
+  [busy,setBusy]=useState(false),[error,setError]=useState("");
+ async function reset(){
+  if(busy||issued)return;
+  const warning=w(locale,
+   "Resetting will immediately sign this person out on every device. Continue only after confirming their identity.",
+   "با بازنشانی، این شخص فوراً از همه دستگاه‌ها خارج می‌شود. تنها پس از تأیید هویت او ادامه دهید.",
+   "بیا جوړول دا کس له ټولو وسیلو وباسي. یوازې د هویت تر تایید وروسته دوام ورکړئ.");
+  if(!window.confirm(warning))return;
+  setBusy(true);setError("");
+  try{
+   if(!restaurantId&&!employeeUserId)throw Error("MISSING_TARGET");
+   const url=restaurantId?
+    "/api/platform/provisioning/restaurants/"+encodeURIComponent(restaurantId)+"/owner-reset":
+    "/api/tenant/provisioning/employees/"+encodeURIComponent(employeeUserId!)+"/reset";
+   const result=await jsonRequest<{restaurant:string;owner?:Credentials;employee?:Credentials}>(
+    url,{method:"POST",body:"{}"});
+   const credentials=result.owner??result.employee;
+   if(!credentials)throw Error("MISSING_CREDENTIALS");
+   setIssued({restaurant:result.restaurant,credentials});
+  }catch{
+   setError(w(locale,"Reset unavailable. This may be a historical account that requires separate recovery.",
+    "بازنشانی در دسترس نیست. شاید این حساب قدیمی باشد و بازیابی جداگانه بخواهد.",
+    "بیا جوړول نه کېږي. دا ښايي پخوانی حساب وي او بېله بیا رغونه وغواړي."));
+  }finally{setBusy(false);}
+ }
+ return <div>
+  {issued?<OneTimeCredentials locale={locale} restaurant={issued.restaurant}
+     credentials={issued.credentials} onFinish={()=>setIssued(null)}/>:
+   <button type="button" className="button button-small" disabled={busy}
+    onClick={()=>void reset()}><KeyRound size={16}/>
+    {busy?w(locale,"Resetting…","در حال بازنشانی…","بیا جوړېږي…"):
+     w(locale,"Reissue one-time access","صدور مجدد دسترسی موقت","نوي لنډمهالي معلومات")}</button>}
+  {error&&<p role="alert" className="form-error">{error}</p>}
+ </div>;
+}
