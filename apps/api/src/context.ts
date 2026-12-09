@@ -19,7 +19,10 @@ export async function contextFor(user: { id: string; name: string; email: string
     db.select({tenantId:provisionedAccount.tenantId,rotationRequired:provisionedAccount.rotationRequired})
       .from(provisionedAccount).where(eq(provisionedAccount.userId,user.id)).limit(1)
   ]);
-  const memberships = rows.filter((row): row is Membership => isStaffRole(row.role));
+  const allMemberships = rows.filter((row): row is Membership => isStaffRole(row.role));
+  const memberships = provisioned[0]
+    ? allMemberships.filter(m=>m.tenantId===provisioned[0]!.tenantId)
+    : allMemberships;
   const preferred = preferences[0]?.activeTenantId;
   const selected = provisioned[0]
     ? memberships.find(m=>m.tenantId===provisioned[0]!.tenantId)
