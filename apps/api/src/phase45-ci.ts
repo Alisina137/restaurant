@@ -84,7 +84,8 @@ async function main(){
  const [state]=await db.select().from(provisionedAccount).where(eq(provisionedAccount.userId,ownerRow!.id)).limit(1);
  assert.equal(state?.rotationRequired,false);
  assert.ok(state.rotatedAt);
- assert.equal((await req("/api/tenant/staff","GET",undefined,cookie)).status,200);
+ assert.equal((await req("/api/tenant/staff","GET",undefined,cookie)).status,401,
+  "Rotating the password invalidates the original login session");
  const ownerCookie=await loginName("owner_work","P45secureOwnerNew123456!");
  assert.equal((await req("/api/tenant/staff","GET",undefined,ownerCookie)).status,428,
   "New login session must bind, even with a previously activated account");
