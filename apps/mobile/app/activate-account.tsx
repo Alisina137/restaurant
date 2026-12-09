@@ -27,7 +27,8 @@ export default function ActivateAccount(){
    await floorRequest("/api/restaurant-access/activate",{method:"POST",body:{
      username:username.trim().toLowerCase(),currentPassword:current,newPassword:next}});
    setCurrent("");setNext("");setRepeat("");
-   router.replace("/(main)/home");
+   await authClient.signOut().catch(()=>{});
+   router.replace("/sign-in");
   }catch{
    setError(words("Activation unsuccessful. Check your temporary password or choose another username.",
     "فعال‌سازی ناموفق بود. رمز موقت یا نام کاربری جدید را بررسی کنید.",
