@@ -37,8 +37,8 @@ export default function ActivateAccount(){
    await api("/api/restaurant-access/activate",{method:"POST",body:JSON.stringify({
     username:username.trim().toLowerCase(),currentPassword:current,newPassword:next})});
    setCurrent("");setNext("");setRepeat("");
-   const ctx=await getContext();
-   router.replace(ctx.defaultRoute);
+   await authClient.signOut().catch(()=>{});
+   router.replace("/login?activated=1");
   }catch{
    setError(label("Could not activate. Check your temporary password or select another username.",
      "فعال‌سازی ممکن نشد. رمز موقت یا نام کاربری جدید را بررسی کنید.",
