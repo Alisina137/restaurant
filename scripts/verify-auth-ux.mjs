@@ -20,6 +20,11 @@ const paths=[
 for(const path of paths){
  assert.ok(existsSync(new URL(path,root)),"Missing auth route "+path);
  const source=read(path);
+ if(path.includes("/register/page.tsx")){
+  assert.ok(source.includes("RegistrationClosed")&&!source.includes("signUp.email("),
+   "Public restaurant signup must be replaced by platform-issued credentials");
+  continue;
+ }
  assert.ok(source.includes("au(locale"),"Missing localized auth UX on "+path);
  assert.ok(source.includes("disabled=")||source.includes("busyLock.current"),"Missing submission safety in "+path);
 }
@@ -28,7 +33,8 @@ assert.ok(login.includes("validInviteRedirect"),"Login must prevent redirect to 
 assert.ok(login.includes('"/forgot-password"'),"Password reset must be discoverable from login");
 assert.ok(login.includes("expiredSession"),"Expired session must have user-facing recovery");
 const register=read(paths[3]);
-assert.ok(register.includes("password!==confirmPassword"),"Owner signup password confirmation required");
+assert.ok(register.includes("RegistrationClosed")&&!register.includes("authClient.signUp"),
+ "Only platform operators can provision restaurant owners");
 assert.ok(!register.includes('router.push("/onboarding/restaurant")'),"Unverified signup must not bypass verification");
 const reset=read(paths[1]);
 for(const term of ["resetPassword({newPassword:password,token})","history.replaceState","validPassword","password!==confirmPassword"]){
