@@ -5,6 +5,7 @@ import {restaurantLoginUsername} from "@dineflow/shared";
 import {and,eq} from "drizzle-orm";
 import {randomBytes,randomUUID} from "node:crypto";
 import {auth} from "./auth";
+import {contextFor} from "./context";
 import {db} from "./db";
 import {assertCapacity} from "./phase12-entitlements";
 import {account,auditEvent,location,platformAdmin,provisionedAccount,
@@ -101,12 +102,14 @@ export const staffProvisioningRouter=Router();
 staffProvisioningRouter.post("/employees",endpoint(async(req,res)=>{
  const caller=await identity(req);
  if(!caller){failure(res,401,"UNAUTHENTICATED","Sign in first.");return;}
- const [owner]=await db.select({tenantId:tenantMembership.tenantId})
-  .from(tenantMembership).where(and(eq(tenantMembership.userId,caller.user.id),
-    eq(tenantMembership.role,"owner"),eq(tenantMembership.status,"active"))).limit(1);
- if(!owner){failure(res,403,"ACCESS_DENIED","Restaurant owner required.");return;}
+ const ctx=await contextFor({id:caller.user.id,name:caller.user.name,
+  email:caller.user.email});
+ if(ctx?.role!=="owner"||!ctx.tenantId){
+  failure(res,403,"ACCESS_DENIED","Restaurant owner required.");return;
+ }
+ const activeTenant=ctx.tenantId;
  const [org]=await db.select({slug:tenant.slug,name:tenant.name})
-  .from(tenant).where(eq(tenant.id,owner.tenantId)).limit(1);
+  .from(tenant).where(eq(tenant.id,activeTenant)).limit(1);
  if(!org){failure(res,404,"NOT_FOUND","Restaurant unavailable.");return;}
  const name=str(req.body?.name,80),username=str(req.body?.username,30).toLowerCase();
  const role=req.body?.role as unknown;
@@ -117,12 +120,12 @@ staffProvisioningRouter.post("/employees",endpoint(async(req,res)=>{
   failure(res,400,"INVALID_IDENTITY","Use a valid username.");return;
  }
  const result=await db.transaction(async(tx)=>{
-  await tx.execute((await import("drizzle-orm")).sql`SELECT id FROM tenants WHERE id=${owner.tenantId} FOR UPDATE`);
-  await assertCapacity(tx,owner.tenantId,"staff");
-  const credentials=await createAccount(tx,{tenantId:owner.tenantId,slug:org.slug,
+  await tx.execute((await import("drizzle-orm")).sql`SELECT id FROM tenants WHERE id=${activeTenant} FOR UPDATE`);
+  await assertCapacity(tx,activeTenant,"staff");
+  const credentials=await createAccount(tx,{tenantId:activeTenant,slug:org.slug,
    name,username,role:role as "manager"|"cashier"|"kitchen"|"waiter"});
   await tx.insert(auditEvent).values({id:randomUUID(),userId:caller.user.id,
-   tenantId:owner.tenantId,action:"staff.account_provisioned",details:{role}});
+   tenantId:activeTenant,action:"staff.account_provisioned",details:{role}});
   return credentials;
  });
  secureReply(res,{restaurant:org.slug,employee:{name,role,...result}},201);
