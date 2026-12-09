@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { betterAuth } from "better-auth";
+import { username } from "better-auth/plugins";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { expo } from "@better-auth/expo";
 import { db } from "./db";
@@ -44,6 +45,8 @@ export const auth = betterAuth({
       );
     }
   },
-  plugins: [expo()],
+  plugins: [expo(),username({displayUsername:false,immutableUsername:true,
+    minUsernameLength:3,maxUsernameLength:100,
+    usernameValidator:(name)=>/^[a-z0-9_-]{3,100}$/.test(name)})],
   rateLimit: { enabled: true, window: 60, max: 30 }
 });

@@ -1,0 +1,40 @@
+# DineFlow: backend only. Local Next web remains on the developer PC.
+# This is a blueprint template, NOT an executed deployment.
+# Secret values must be entered in Render's private environment UI.
+# Media uploads REQUIRE a backed-up persistent location; Render free has
+# ephemeral storage, so approve a storage strategy before external users.
+services:
+  - type: web
+    name: dineflow-api
+    runtime: node
+    repo: https://github.com/Alisina137/restaurant
+    branch: main
+    plan: free
+    region: ohio
+    autoDeployTrigger: off
+    buildCommand: corepack enable && corepack prepare pnpm@10.20.0 --activate && pnpm install --frozen-lockfile
+    startCommand: pnpm --filter @dineflow/api start
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: NODE_VERSION
+        value: "22.13.1"
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: DATABASE_URL
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        sync: false
+      - key: BETTER_AUTH_URL
+        sync: false
+      - key: TRUSTED_ORIGINS
+        sync: false
+      - key: PUBLIC_WEB_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MEDIA_LOCAL_DIR
+        sync: false

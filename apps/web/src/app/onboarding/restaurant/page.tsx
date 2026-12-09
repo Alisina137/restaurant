@@ -33,6 +33,7 @@ export default function RestaurantOnboarding() {
     try {
       const next=await jsonRequest<Status>("/api/onboarding/status");
       if (next.defaultRoute && !next.mayCreate) { router.replace(next.defaultRoute); return; }
+      if(!next.mayCreate){router.replace("/login");return;}
       setStatus(next);
       if (next.user.verified) {
         const result=await jsonRequest<{draft:Draft}>("/api/onboarding/draft");

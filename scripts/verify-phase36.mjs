@@ -35,7 +35,7 @@ assert.ok(api.includes("server.requestTimeout=180_000")&&
 assert.ok(migration.includes("CREATE INDEX IF NOT EXISTS")&&
  migration.includes('WHERE "delivered_at" IS NULL'),"Pending-only outbox index");
 assert.ok(schema.includes("order_outbox_pending_order_idx"),"Schema must model DB index");
-assert.equal(journal.entries.at(-1).tag,"0017_phase36_outbox_pending_index");
+assert.ok(journal.entries.some(x=>x.tag==="0017_phase36_outbox_pending_index"),"P36 migration must remain in history after additive later migrations");
 assert.ok(parent.includes("PlatformPerformancePanel data={data.performance} locale={locale}"),
  "Place performance in real platform overview, not disconnected stub");
 for(const value of [

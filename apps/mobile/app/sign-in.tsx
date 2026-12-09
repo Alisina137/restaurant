@@ -2,8 +2,9 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import {Ionicons} from "@expo/vector-icons";
-import { direction, t, type Locale } from "@dineflow/shared";
+import { direction, t, restaurantLoginUsername, type Locale } from "@dineflow/shared";
 import { authClient } from "../src/auth-client";
+import {floorRequest} from "../src/floor-api";
 import { theme } from "../src/theme";
 import { useLocale } from "../src/locale";
 import {ma,webCallback} from "../src/auth-copy";
@@ -12,6 +13,7 @@ export default function SignIn() {
   const { locale, changeLocale } = useLocale();
   const rtl = direction(locale) === "rtl";
   const [email, setEmail] = useState("");
+  const [restaurant,setRestaurant]=useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -19,16 +21,29 @@ export default function SignIn() {
   const [verifying,setVerifying]=useState(false),[verificationMessage,setVerificationMessage]=useState("");
   const inFlight=useRef(false);
   async function submit() {
-    if (!email.includes("@") || password.length<1 || inFlight.current) return;
+    if (!restaurant.trim() || !email.trim() || password.length<1 || inFlight.current) return;
     inFlight.current=true;setBusy(true); setError("");setNeedsVerification(false);setVerificationMessage("");
     try {
-      const result = await authClient.signIn.email({ email: email.trim().toLowerCase(), password });
+      const credential=email.trim().toLowerCase();
+      const result=credential.includes("@")?
+        await authClient.signIn.email({email:credential,password}):
+        await authClient.signIn.username({username:restaurantLoginUsername(restaurant,credential),password});
       if (result.error) {
         if(result.error.code==="EMAIL_NOT_VERIFIED"){setNeedsVerification(true);setError(ma(locale,"unverified"));}
         else setError(t(locale, "invalidLogin"));
         return;
       }
-      router.replace("/(main)/home");
+      try{
+        await floorRequest("/api/restaurant-access/bind",{method:"POST",
+          body:{restaurant:restaurant.trim().toLowerCase()}});
+        const ctx=await floorRequest<{role:string;needsActivation?:boolean}>("/api/context");
+        if(ctx.role!=="waiter"){await authClient.signOut();setError(t(locale,"accessDenied"));return;}
+        router.replace(ctx.needsActivation?"/activate-account":"/(main)/home");
+      }catch{
+        await authClient.signOut();
+        setError(locale==="en"?"Incorrect login or restaurant.":locale==="fa-AF"?
+          "نام کاربری یا رستورانت نادرست است.":"د ننوتلو نوم یا رستورانت ناسم دی.");
+      }
     } catch { setError(t(locale, "offline")); }
     finally { inFlight.current=false;setBusy(false); }
   }
@@ -55,8 +70,16 @@ export default function SignIn() {
             <Text style={[styles.localeChipText, locale === item && styles.localeSelectedText]}>{item === "fa-AF" ? "دری" : item === "ps-AF" ? "پښتو" : "English"}</Text>
           </Pressable>)}
         </View>
-        <Text style={[styles.label, { textAlign: rtl ? "right" : "left" }]}>{t(locale, "email")}</Text>
-        <TextInput style={styles.input} keyboardType="email-address" autoCapitalize="none" autoComplete="email" value={email} onChangeText={setEmail} placeholder="staff@example.com" accessibilityLabel={t(locale, "email")} textAlign="left" />
+        <Text style={[styles.label,{textAlign:rtl?"right":"left"}]}>
+          {locale==="en"?"Restaurant code":locale==="fa-AF"?"کد رستورانت":"د رستورانت کوډ"}
+        </Text>
+        <TextInput style={styles.input} autoCapitalize="none" textAlign="left"
+          autoComplete="off" accessibilityLabel="Restaurant code" placeholder="restaurant-code"
+          value={restaurant} onChangeText={setRestaurant}/>
+        <Text style={[styles.label,{textAlign:rtl?"right":"left"}]}>
+          {locale==="en"?"Username or existing email":locale==="fa-AF"?"نام کاربری یا ایمیل قبلی":"کارن نوم یا پخوانی برېښنالیک"}
+        </Text>
+        <TextInput style={styles.input} keyboardType="default" autoCapitalize="none" autoComplete="email" value={email} onChangeText={setEmail} placeholder="staff@example.com" accessibilityLabel={t(locale, "email")} textAlign="left" />
         <Text style={[styles.label, { textAlign: rtl ? "right" : "left" }]}>{t(locale, "password")}</Text>
         <View style={styles.passwordRow}>
           <TextInput style={styles.passwordInput} secureTextEntry={!showPassword} autoComplete="current-password" value={password}
@@ -75,7 +98,7 @@ export default function SignIn() {
           <Text style={styles.verifyText}>{verifying?ma(locale,"loading"):ma(locale,"resend")}</Text>
         </Pressable>:null}
         {verificationMessage?<Text accessibilityRole="alert" style={styles.verified}>{verificationMessage}</Text>:null}
-        <Pressable accessibilityRole="button" disabled={busy || !email.includes("@") || password.length < 1} onPress={() => void submit()} style={[styles.button, (busy || !email.includes("@") || password.length < 1) && styles.disabled]}>
+        <Pressable accessibilityRole="button" disabled={busy || !restaurant.trim() || !email.trim() || password.length < 1} onPress={() => void submit()} style={[styles.button, (busy || !restaurant.trim() || !email.trim() || password.length < 1) && styles.disabled]}>
           {busy ? <ActivityIndicator color="white" /> : <Text style={styles.buttonText}>{t(locale, "signIn")}</Text>}
         </Pressable>
         <Text style={styles.tip}>{t(locale, "support")}</Text>

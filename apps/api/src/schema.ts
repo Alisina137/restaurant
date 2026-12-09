@@ -3,6 +3,7 @@ import {isNull} from "drizzle-orm";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(), name: text("name").notNull(), email: text("email").notNull().unique(),
+  username: text("username").unique(),
   emailVerified: boolean("email_verified").notNull().default(false), image: text("image"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
@@ -42,6 +43,24 @@ export const tenantMembership = pgTable("tenant_memberships", {
   status: text("status").notNull().default("active"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 }, (table) => [uniqueIndex("tenant_member_unique").on(table.tenantId, table.userId), index("tenant_member_user_idx").on(table.userId)]);
+/** Provisioned accounts cannot be reused in a second restaurant.
+ * Existing email-invited accounts remain untouched during migration. */
+export const provisionedAccount=pgTable("provisioned_accounts",{
+ userId:text("user_id").primaryKey().references(()=>user.id,{onDelete:"cascade"}),
+ tenantId:text("tenant_id").notNull().references(()=>tenant.id),
+ initialUsername:text("initial_username").notNull(),
+ rotationRequired:boolean("rotation_required").notNull().default(true),
+ rotatedAt:timestamp("rotated_at",{withTimezone:true}),
+ createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
+},table=>[index("provisioned_account_tenant_idx").on(table.tenantId)]);
+/** Session is bound to the selected restaurant before new staff can use APIs. */
+export const restaurantSession=pgTable("restaurant_sessions",{
+ sessionId:text("session_id").primaryKey().references(()=>session.id,{onDelete:"cascade"}),
+ userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
+ tenantId:text("tenant_id").notNull().references(()=>tenant.id),
+ createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
+},table=>[index("restaurant_session_user_idx").on(table.userId)]);
+
 export const platformAdmin = pgTable("platform_admins", {
   userId: text("user_id").primaryKey().references(() => user.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
