@@ -1,0 +1,122 @@
+import "dotenv/config";
+import assert from "node:assert/strict";
+import {eq,and} from "drizzle-orm";
+import {db,pool} from "./db";
+import {provisionedAccount,restaurantSession,tenantMembership,user,account} from "./schema";
+import {restaurantLoginUsername} from "@dineflow/shared";
+if(process.env.NODE_ENV==="production"||process.env.CI!=="true"||
+ !process.env.DATABASE_URL?.includes("@localhost:5432/dineflow_ci"))
+ throw new Error("Provisioning integration only runs against disposable CI PostgreSQL.");
+
+const ROOT=process.env.E2E_API_URL??"http://localhost:4000";
+const originalPassword=process.env.DEMO_PASSWORD;
+if(!originalPassword)throw Error("CI password missing");
+const slug="p45-managed-bistro";
+async function req(path:string,method="GET",body?:unknown,cookie?:string){
+ return fetch(ROOT+path,{method,headers:{"Content-Type":"application/json",
+  Origin:"http://localhost:3000",...(cookie?{Cookie:cookie}:{})},
+  body:body===undefined?undefined:JSON.stringify(body)});
+}
+async function loginEmail(email:string,password:string){
+ for(let i=0;i<6;i++){
+  const r=await req("/api/auth/sign-in/email","POST",{email,password});
+  if(r.status===429){await new Promise(resolve=>setTimeout(resolve,11000));continue;}
+  assert.equal(r.status,200,"CI login failed for expected role");
+  return r.headers.getSetCookie().map(x=>x.split(";")[0]).join("; ");
+ }
+ throw Error("CI email login throttled");
+}
+async function loginName(alias:string,password:string){
+ for(let i=0;i<6;i++){
+  const r=await req("/api/auth/sign-in/username","POST",
+   {username:restaurantLoginUsername(slug,alias),password});
+  if(r.status===429){await new Promise(resolve=>setTimeout(resolve,11000));continue;}
+  assert.equal(r.status,200,"Provisioned username login must work");
+  const cookie=r.headers.getSetCookie().map(x=>x.split(";")[0]).join("; ");
+  assert.ok(cookie,"Session cookie missing");
+  return cookie;
+ }
+ throw Error("CI username login throttled");
+}
+async function asJson<T>(r:Response,status:number){assert.equal(r.status,status,await r.clone().text());return r.json() as Promise<T>;}
+type Credentials={username:string;temporaryPassword:string;requiresActivation:boolean};
+type RestaurantCreation={restaurant:{id:string;slug:string};owner:Credentials};
+type EmployeeCreation={restaurant:string;employee:Credentials};
+async function main(){
+ const platform=await loginEmail("platform-ci@example.test",originalPassword!);
+ const oldOwner=await loginEmail("owner-ci@example.test",originalPassword!);
+ const payload={name:"P45 Controlled Bistro",slug,city:"Kabul",
+  locationName:"Central",ownerName:"New Account Owner",ownerUsername:"initial_owner"};
+ assert.equal((await req("/api/platform/provisioning/restaurants","POST",payload)).status,401);
+ assert.equal((await req("/api/platform/provisioning/restaurants","POST",payload,oldOwner)).status,403);
+ const initial=await asJson<RestaurantCreation>(
+  await req("/api/platform/provisioning/restaurants","POST",payload,platform),201);
+ assert.equal(initial.restaurant.slug,slug);
+ assert.equal(initial.owner.username,payload.ownerUsername);
+ assert.ok(initial.owner.temporaryPassword.length>=20);
+ assert.equal(initial.owner.requiresActivation,true);
+ const [ownerRow]=await db.select({id:user.id,email:user.email,verified:user.emailVerified})
+  .from(user).where(eq(user.username,restaurantLoginUsername(slug,payload.ownerUsername))).limit(1);
+ assert.ok(ownerRow?.email.endsWith("@provisioned.dineflow.invalid"));
+ assert.equal(ownerRow.verified,true);
+ assert.equal((await req("/api/platform/provisioning/restaurants","POST",payload,platform)).status,409,
+  "Cannot register the same restaurant code twice");
+ const cookie=await loginName(initial.owner.username,initial.owner.temporaryPassword);
+ const wrong=await req("/api/restaurant-access/bind","POST",{restaurant:"demo-restaurant"},cookie);
+ assert.equal(wrong.status,403,"Correct password at wrong restaurant must not give access");
+ assert.equal((await req("/api/tenant/settings","GET",undefined,cookie)).status,428,
+  "A provisioned account cannot call business routes before restaurant selection");
+ const before=await asJson<{needsActivation:boolean;defaultRoute:string}>(
+  await req("/api/context","GET",undefined,cookie),200);
+ assert.equal(before.defaultRoute,"/activate-account");
+ assert.equal(before.needsActivation,true);
+ const bound=await asJson<{bound:boolean;requiresActivation:boolean}>(
+  await req("/api/restaurant-access/bind","POST",{restaurant:slug},cookie),200);
+ assert.equal(bound.requiresActivation,true);
+ assert.equal((await req("/api/tenant/settings","GET",undefined,cookie)).status,428,
+  "Bound session cannot work until BOTH temporary credentials rotate");
+ assert.equal((await req("/api/restaurant-access/activate","POST",{
+  username:"owner_work",currentPassword:"wrong temporary password",
+  newPassword:"P45secureOwnerNew123456!"},cookie)).status,401);
+ await asJson(await req("/api/restaurant-access/activate","POST",{
+  username:"owner_work",currentPassword:initial.owner.temporaryPassword,
+  newPassword:"P45secureOwnerNew123456!"},cookie),200);
+ const [state]=await db.select().from(provisionedAccount).where(eq(provisionedAccount.userId,ownerRow!.id)).limit(1);
+ assert.equal(state?.rotationRequired,false);
+ assert.ok(state.rotatedAt);
+ assert.equal((await req("/api/tenant/staff","GET",undefined,cookie)).status,200);
+ const ownerCookie=await loginName("owner_work","P45secureOwnerNew123456!");
+ assert.equal((await req("/api/tenant/staff","GET",undefined,ownerCookie)).status,428,
+  "New login session must bind, even with a previously activated account");
+ await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},ownerCookie),200);
+ assert.equal((await req("/api/tenant/staff","GET",undefined,ownerCookie)).status,200);
+ // Owner alone issues staff; second tenant and staff must not create employee credentials.
+ const employee={name:"Waiter Security Test",username:"initial_waiter",role:"waiter"};
+ assert.equal((await req("/api/tenant/provisioning/employees","POST",employee,platform)).status,403);
+ const created=await asJson<EmployeeCreation>(
+  await req("/api/tenant/provisioning/employees","POST",employee,ownerCookie),201);
+ assert.equal(created.restaurant,slug);
+ assert.equal(created.employee.username,employee.username);
+ assert.ok(created.employee.temporaryPassword.length>=20);
+ assert.equal((await req("/api/tenant/provisioning/employees","POST",employee,oldOwner)).status,409,
+  "Employee username globally unique within restaurant namespace");
+ const waiter=await loginName(created.employee.username,created.employee.temporaryPassword);
+ assert.equal((await req("/api/restaurant-access/bind","POST",{restaurant:"demo-restaurant"},waiter)).status,403);
+ await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},waiter),200);
+ assert.equal((await req("/api/tenant/staff","GET",undefined,waiter)).status,428);
+ const activation=await asJson<{activated:boolean}>(await req("/api/restaurant-access/activate","POST",{
+   username:"waiter_work",currentPassword:created.employee.temporaryPassword,
+   newPassword:"P45secureWaiterNew123456!"},waiter),200);
+ assert.equal(activation.activated,true);
+ assert.equal((await req("/api/tenant/settings","GET",undefined,waiter)).status,403,
+  "Activated waiter is still not a restaurant manager");
+ assert.equal((await req("/api/tenant/provisioning/employees","POST",
+   {name:"No",username:"illegal_staff",role:"owner"},waiter)).status,403);
+ const [accountRecord]=await db.select({id:account.id}).from(account)
+  .where(and(eq(account.userId,ownerRow!.id),eq(account.providerId,"credential"))).limit(1);
+ assert.ok(accountRecord);
+ const activeSessions=await db.select().from(restaurantSession).where(eq(restaurantSession.userId,ownerRow!.id));
+ assert.ok(activeSessions.length>=1);
+ console.info("PASS P45 provisioned security: platform-only restaurant, one-time owner & waiter, scoped role/restaurant, bound sessions, both credentials rotated, legacy preserved.");
+}
+main().then(async()=>pool.end()).catch(async error=>{console.error(error);await pool.end();process.exitCode=1;});
