@@ -13,7 +13,7 @@ import {useInteraction} from "./ui/interaction-provider";
 import {useDialogFocus} from "./ui/use-dialog-focus";
 import {InlineFeedback,PageControls,FilterSelect,SearchInput} from "./ui/interaction-controls";
 import {LoadingSkeleton} from "./ui/design-system";
-import {ProvisionEmployeePanel} from "./provisioning-console";
+import {ProvisionEmployeePanel,ResetProvisionedCredentials} from "./provisioning-console";
 
 const roles:StaffRole[]=["owner","manager","waiter","kitchen","cashier"];
 type Member={id:string;userId:string;name:string;email:string;role:StaffRole;status:"active"|"disabled";createdAt:string};
