@@ -5,6 +5,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { isLocale, isStaffRole, type StaffRole } from "@dineflow/shared";
 import { auth } from "./auth";
 import {MenuError} from "./menu-helpers";
+import {legacyFixtureMode} from "./restaurant-provisioning-policy";
 import {assertCapacity} from "./phase12-entitlements";
 import { db } from "./db";
 import { contextFor, type IdentityContext } from "./context";
@@ -106,7 +107,7 @@ onboardingRouter.get("/status", route(async (req, res) => {
     .from(onboardingClaim).where(eq(onboardingClaim.userId, person.id)).limit(1);
   const membership = await contextFor(person);
   res.json({ user: person, tenantId: claim?.tenantId ?? membership?.tenantId ?? null,
-    defaultRoute: membership?.defaultRoute ?? null, mayCreate: !claim && person.verified && !membership });
+    defaultRoute: membership?.defaultRoute ?? null, mayCreate: legacyFixtureMode() && !claim && person.verified && !membership });
 }));
 onboardingRouter.get("/draft", route(async (req, res) => {
   const person = await currentUser(req, res); if (!person) return;
@@ -124,6 +125,7 @@ onboardingRouter.put("/draft", route(async (req, res) => {
   res.json({ draft, saved: true });
 }));
 onboardingRouter.post("/complete", route(async (req, res) => {
+  if(!legacyFixtureMode()){fail(res,403,"PLATFORM_ONLY","Only the platform administrator can register restaurants.");return;}
   const person = await currentUser(req, res); if (!person) return;
   if (!person.verified) { fail(res, 403, "EMAIL_UNVERIFIED", "Verify your email before setup."); return; }
   const existing = await db.select({ tenantId: onboardingClaim.tenantId }).from(onboardingClaim)
@@ -377,6 +379,8 @@ staffRouter.get("/invitations", route(async(req,res)=>{
     "expired":row.status})),total:totals[0]?.total??0,page,perPage});
 }));
 staffRouter.post("/invitations", route(async (req, res) => {
+  if(!legacyFixtureMode()){fail(res,403,"USE_ACCOUNT_PROVISIONING",
+    "The restaurant owner must create employee credentials.");return;}
   const data = await mayInvite(req, res); if (!data) return;
   const email = str(req.body?.email, 254).toLowerCase(), role = req.body?.role;
   const message = str(req.body?.message, 280);
@@ -454,6 +458,8 @@ publicInvitationRouter.get("/:token", route(async (req, res) => {
   res.json({ restaurant: entry.name, email: entry.email, role: entry.role, expiresAt: entry.expiresAt });
 }));
 publicInvitationRouter.post("/:token/accept", route(async (req, res) => {
+  if(!legacyFixtureMode()){fail(res,403,"USE_ACCOUNT_PROVISIONING",
+    "Ask the restaurant owner for an employee account.");return;}
   const person = await currentUser(req, res); if (!person) return;
   if (!person.verified) { fail(res, 403, "EMAIL_UNVERIFIED", "Verify your email to accept your invitation."); return; }
   const token = str(req.params.token, 128);
