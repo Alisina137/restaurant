@@ -1,6 +1,7 @@
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {fromNodeHeaders} from "better-auth/node";
 import {hashPassword} from "better-auth/crypto";
+import {restaurantLoginUsername} from "@dineflow/shared";
 import {and,eq} from "drizzle-orm";
 import {randomBytes,randomUUID} from "node:crypto";
 import {auth} from "./auth";
@@ -15,13 +16,7 @@ import {account,auditEvent,location,platformAdmin,provisionedAccount,
  * Each provisioned credential is globally unique and bound to exactly one
  * tenant; user-visible usernames may repeat in different restaurants.
  */
-export function scopedUsername(slug:string,alias:string):string{
- if(!/^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$/.test(slug)||
-  !/^[a-z][a-z0-9_]{2,29}$/.test(alias))throw new Error("INVALID_IDENTITY");
- const full=slug.replace(/-/g,"_")+"__"+alias;
- if(full.length>100)throw new Error("INVALID_IDENTITY");
- return full;
-}
+export const scopedUsername=restaurantLoginUsername;
 function str(value:unknown,max=100){return typeof value==="string"?value.trim().slice(0,max+1):"";}
 function failure(res:Response,status:number,code:string,message:string){
  res.setHeader("Cache-Control","no-store");res.status(status).json({code,message});
