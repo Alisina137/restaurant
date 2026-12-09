@@ -27,5 +27,5 @@ test("rejects malformed restaurant and user identifiers",()=>{
   ["my-cafe","OWNER!"],["my-cafe","../../admin"],
   ["my-cafe","x".repeat(31)],["my cafe","waiter"],
   ["my-cafe","admin@example.com"]
- ])assert.throws(()=>restaurantLoginUsername(slug,alias));
+ ])assert.throws(()=>restaurantLoginUsername(slug!,alias!));
 });
