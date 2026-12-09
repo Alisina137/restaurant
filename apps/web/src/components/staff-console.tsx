@@ -283,26 +283,22 @@ export function StaffConsole({tab}:{tab:Tab}){
      nextLabel={p2(locale,"next")} pageLabel={p2(locale,"page")} ofLabel={p2(locale,"of")}/>
   </section>}
   {tab==="invitations"&&<section className="settings-card p22-invite-panel">
-   <div className="section-heading"><div><h2>{s22(locale,"inviteForm")}</h2>
-    <p className="muted">{s22(locale,"inviteInstructions")}</p></div><MailPlus size={25}/></div>
-   {!canInvite?<InlineFeedback tone="info" message={s22(locale,"inviteRestricted")}>
-     <Link className="text-link" href="/app/settings/security">{s22(locale,"managerInviteLink")}</Link>
-    </InlineFeedback>:<form className="p22-invite-form" onSubmit={e=>void createInvite(e)}>
-     <div className="field"><label htmlFor="p22-invite-email">{s22(locale,"email")} *</label>
-       <input id="p22-invite-email" type="email" dir="ltr" required maxLength={254}
-        autoComplete="off" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)}
-        placeholder="teammate@example.com" disabled={busy}/></div>
-     <div className="field"><label htmlFor="p22-invite-role">{s22(locale,"role")} *</label>
-       <select id="p22-invite-role" value={inviteRole} disabled={busy}
-        onChange={e=>setInviteRole(e.target.value as StaffRole)}>
-        {inviteRoles.map(role=><option value={role} key={role}>{p2(locale,role)}</option>)}</select></div>
-     <div className="field p22-invite-message"><label htmlFor="p22-invite-message">{s22(locale,"message")}</label>
-      <textarea id="p22-invite-message" maxLength={280} rows={2} value={message} disabled={busy}
-       onChange={e=>setMessage(e.target.value)}/><small>{s22(locale,"composeNote")}</small></div>
-     <div className="p22-form-actions"><span><Clock3 size={17}/>{p2(locale,"inviteExpires")}</span>
-      <button type="submit" className="button button-primary" disabled={busy||!inviteEmail.trim()}>
-       <MailPlus size={17}/>{busy?s22(locale,"saving"):s22(locale,"sendInvite")}</button></div>
-    </form>}
+   <div className="section-heading">
+    <div><h2>{locale==="en"?"Historical invitations":locale==="fa-AF"?
+     "دعوت‌های پیشین":"پخوانۍ بلنې"}</h2>
+     <p className="muted">{locale==="en"?
+      "Email invitations are retired. Restaurant owners now issue one-time employee credentials from Staff directory. Existing invitation records remain visible for audit.":
+      locale==="fa-AF"?
+      "دعوت‌های ایمیلی متوقف شده‌اند. مالک اکنون مشخصات موقت کارمند را در فهرست کارمندان صادر می‌کند. سوابق دعوت برای بررسی حفظ شده‌اند.":
+      "برېښنالیکي بلنې بندې شوې دي. مالک اوس د کارکوونکو د نوملړ له لارې لنډمهالي معلومات ورکوي. د بلنو پخواني ریکارډونه ساتل شوي دي."}</p>
+    </div><ShieldCheck size={25}/>
+   </div>
+   <p className="muted">{locale==="en"?
+    "Open Staff directory to create an account. Historical resend or acceptance is no longer available.":
+    locale==="fa-AF"?"برای ساخت حساب به فهرست کارمندان بروید. ارسال مجدد و پذیرش دعوت‌های قبلی غیرفعال است.":
+    "د حساب جوړولو لپاره د کارکوونکو نوملړ ته لاړ شئ. د پخوانیو بلنو بیا لېږل او منل بند دي."}</p>
+   <Link href="/app/staff/directory" className="button button-primary">
+    {locale==="en"?"Open Staff directory":locale==="fa-AF"?"فهرست کارمندان":"د کارکوونکو نوملړ"}</Link>
   </section>}
   {tab==="permissions"&&<section className="settings-card p22-permissions">
    <div className="section-heading"><div><h2>{s22(locale,"permissionMatrix")}</h2>
