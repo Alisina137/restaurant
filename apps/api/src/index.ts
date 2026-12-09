@@ -9,6 +9,9 @@ import { auth } from "./auth";
 import { db, pool } from "./db";
 import { auditEvent, tenantMembership, userPreference, orderOutbox } from "./schema";
 import { contextFor, type IdentityContext } from "./context";
+import {legacyFixtureMode} from "./restaurant-provisioning-policy";
+import {enforceRestaurantSession,platformProvisioningRouter,staffProvisioningRouter,restaurantAccessRouter}
+ from "./provisioned-access";
 import { canAccessTenant } from "./tenant-access";
 import { onboardingRouter, staffRouter, publicInvitationRouter, platformRestaurantRouter } from "./phase2";
 import { categoryRouter } from "./menu-categories";
@@ -52,8 +55,19 @@ app.use(cors({ origin(origin, callback) { callback(null, !origin || origins.incl
 app.use("/api/guest/entry",createIpRateLimiter(180));
 app.use("/api/guest",createIpRateLimiter(800));
 app.use("/api/invitations",createIpRateLimiter(240));
+// Never expose public sign-up on a real server. The disposable CI-only
+// exception exists solely to preserve legacy fixture-based regression suites.
+app.post("/api/auth/sign-up/email",(req,res,next)=>{
+ if(legacyFixtureMode()){next();return;}
+ res.status(403).json({code:"REGISTRATION_CLOSED",
+  message:"Only a platform administrator can register restaurants and their owners."});
+});
 app.all("/api/auth/*", toNodeHandler(auth));
 app.use(express.json({ limit: "32kb" }));
+app.use("/api",enforceRestaurantSession);
+app.use("/api/platform/provisioning",platformProvisioningRouter);
+app.use("/api/tenant/provisioning",staffProvisioningRouter);
+app.use("/api/restaurant-access",restaurantAccessRouter);
 
 app.get("/api/health", (_req, res) => { res.json({ status: "ok" }); });
 app.get("/api/health/ready", async (_req, res) => {
