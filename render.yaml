@@ -12,7 +12,7 @@ services:
     plan: free
     region: ohio
     autoDeployTrigger: off
-    buildCommand: corepack enable && corepack prepare pnpm@10.20.0 --activate && pnpm install --frozen-lockfile
+    buildCommand: npm install -g corepack@latest --force && corepack enable && corepack prepare pnpm@10.20.0 --activate && pnpm install --no-frozen-lockfile
     startCommand: pnpm --filter @dineflow/api start
     healthCheckPath: /api/health/ready
     envVars:
@@ -30,11 +30,28 @@ services:
         sync: false
       - key: TRUSTED_ORIGINS
         sync: false
-      - key: PUBLIC_WEB_URL
+      # Optional until a public web frontend exists. Mobile verification uses API links.
+      # - key: PUBLIC_WEB_URL
+      #   sync: false
+      - key: MAIL_MODE
+        value: smtp
+      - key: SMTP_HOST
         sync: false
-      - key: RESEND_API_KEY
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
         sync: false
       - key: MAIL_FROM
         sync: false
-      - key: MEDIA_LOCAL_DIR
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
         sync: false
