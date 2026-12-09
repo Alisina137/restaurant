@@ -62,6 +62,33 @@ async function createAccount(tx:Tx,{tenantId,slug,name,username,role}:{
  return {username,temporaryPassword,requiresActivation:true};
 }
 
+/** Regenerate one-time credentials for an already provisioned account.
+ * A reset revokes every previous session and forces BOTH fields to be changed
+ * again. Original restaurant membership, role and financial records survive.
+ */
+async function resetAccount(tx:Tx,target:{userId:string;tenantId:string;slug:string},
+ actorId:string){
+ const [record]=await tx.select().from(provisionedAccount)
+  .where(and(eq(provisionedAccount.userId,target.userId),
+   eq(provisionedAccount.tenantId,target.tenantId))).limit(1);
+ if(!record)return null;
+ const alias="reset_"+randomBytes(7).toString("hex");
+ const qualified=scopedUsername(target.slug,alias);
+ const temporaryPassword=randomBytes(24).toString("base64url");
+ const password=await hashPassword(temporaryPassword);
+ await tx.update(user).set({username:qualified,updatedAt:new Date()})
+  .where(eq(user.id,target.userId));
+ await tx.update(account).set({password,updatedAt:new Date()})
+  .where(and(eq(account.userId,target.userId),eq(account.providerId,"credential")));
+ await tx.update(provisionedAccount).set({initialUsername:qualified,
+  rotationRequired:true,rotatedAt:null})
+  .where(eq(provisionedAccount.userId,target.userId));
+ await tx.delete(session).where(eq(session.userId,target.userId));
+ await tx.insert(auditEvent).values({id:randomUUID(),tenantId:target.tenantId,userId:actorId,
+  action:"account.one_time_credentials_reissued",details:{accountUserId:target.userId}});
+ return {username:alias,temporaryPassword,requiresActivation:true};
+}
+
 export const platformProvisioningRouter=Router();
 /** Only an existing explicitly bootstrapped platform admin can create owners. */
 platformProvisioningRouter.post("/restaurants",endpoint(async(req,res)=>{
@@ -98,6 +125,31 @@ platformProvisioningRouter.post("/restaurants",endpoint(async(req,res)=>{
  secureReply(res,{restaurant:{id:tenantId,slug,name},owner:credentials},201);
 }));
 
+// Platform operator can recover an assigned restaurant owner; no ordinary
+// restaurant employee can reset another owner's account or change its role.
+platformProvisioningRouter.post("/restaurants/:id/owner-reset",endpoint(async(req,res)=>{
+ const caller=await identity(req);
+ if(!caller){failure(res,401,"UNAUTHENTICATED","Sign in first.");return;}
+ const [admin]=await db.select({id:platformAdmin.userId}).from(platformAdmin)
+  .where(eq(platformAdmin.userId,caller.user.id)).limit(1);
+ if(!admin){failure(res,403,"ACCESS_DENIED","Platform administrator required.");return;}
+ const tenantId=str(req.params.id,100);
+ const [org]=await db.select({slug:tenant.slug}).from(tenant)
+  .where(eq(tenant.id,tenantId)).limit(1);
+ if(!org){failure(res,404,"NOT_FOUND","Restaurant unavailable.");return;}
+ const result=await db.transaction(async tx=>{
+  const [owner]=await tx.select({userId:tenantMembership.userId})
+   .from(tenantMembership)
+   .where(and(eq(tenantMembership.tenantId,tenantId),
+    eq(tenantMembership.role,"owner"),eq(tenantMembership.status,"active"))).limit(1);
+  if(!owner)return null;
+  return resetAccount(tx,{userId:owner.userId,tenantId,slug:org.slug},caller.user.id);
+ });
+ if(!result){failure(res,409,"ACCOUNT_NOT_PROVISIONED",
+  "This owner has no provisioned credentials. Use a separately authorized legacy recovery process.");return;}
+ secureReply(res,{restaurant:org.slug,owner:result});
+}));
+
 export const staffProvisioningRouter=Router();
 /** The restaurant owner provisions staff; managers cannot create accounts. */
 staffProvisioningRouter.post("/employees",endpoint(async(req,res)=>{
@@ -130,6 +182,30 @@ staffProvisioningRouter.post("/employees",endpoint(async(req,res)=>{
   return credentials;
  });
  secureReply(res,{restaurant:org.slug,employee:{name,role,...result}},201);
+}));
+
+staffProvisioningRouter.post("/employees/:userId/reset",endpoint(async(req,res)=>{
+ const caller=await identity(req);
+ if(!caller){failure(res,401,"UNAUTHENTICATED","Sign in first.");return;}
+ const ctx=await contextFor({id:caller.user.id,name:caller.user.name,email:caller.user.email});
+ if(ctx?.role!=="owner"||!ctx.tenantId){
+  failure(res,403,"ACCESS_DENIED","Restaurant owner required.");return;
+ }
+ const tenantId=ctx.tenantId,targetId=str(req.params.userId,100);
+ const [org]=await db.select({slug:tenant.slug}).from(tenant)
+  .where(eq(tenant.id,tenantId)).limit(1);
+ const [member]=await db.select({userId:tenantMembership.userId,role:tenantMembership.role})
+  .from(tenantMembership).where(and(eq(tenantMembership.tenantId,tenantId),
+   eq(tenantMembership.userId,targetId),eq(tenantMembership.status,"active"))).limit(1);
+ if(!org||!member){failure(res,404,"NOT_FOUND","Employee unavailable.");return;}
+ if(!["manager","cashier","kitchen","waiter"].includes(member.role)){
+  failure(res,403,"ACCESS_DENIED","Only the platform can reset a restaurant owner.");return;
+ }
+ const result=await db.transaction(tx=>resetAccount(tx,
+  {userId:member.userId,tenantId,slug:org.slug},caller.user.id));
+ if(!result){failure(res,409,"ACCOUNT_NOT_PROVISIONED",
+  "This employee uses historical email authentication; ask an authorized operator for a recovery plan.");return;}
+ secureReply(res,{restaurant:org.slug,employee:result});
 }));
 
 export const restaurantAccessRouter=Router();
