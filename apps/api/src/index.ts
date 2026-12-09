@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { isLocale } from "@dineflow/shared";
 import { auth } from "./auth";
 import { db, pool } from "./db";
-import { auditEvent, tenantMembership, userPreference, orderOutbox } from "./schema";
+import { auditEvent, tenantMembership, userPreference, orderOutbox, provisionedAccount } from "./schema";
 import { contextFor, type IdentityContext } from "./context";
 import {legacyFixtureMode} from "./restaurant-provisioning-policy";
 import {enforceRestaurantSession,platformProvisioningRouter,staffProvisioningRouter,restaurantAccessRouter}
@@ -176,6 +176,13 @@ app.put("/api/context/tenant", requireIdentity, async (req: AuthorizedRequest, r
     return;
   }
   const userId = identity.user.id;
+  // Provisioned identities are permanently scoped to one restaurant.
+  // Do not let historical/accidental extra memberships change that scope.
+  const [provisioned]=await db.select({tenantId:provisionedAccount.tenantId})
+    .from(provisionedAccount).where(eq(provisionedAccount.userId,userId)).limit(1);
+  if(provisioned&&provisioned.tenantId!==tenantId){
+    res.status(403).json({code:"ACCESS_DENIED",message:"Use your assigned restaurant."});return;
+  }
   try {
     await db.transaction(async (tx) => {
       const [membership] = await tx.select({ id: tenantMembership.id }).from(tenantMembership)
