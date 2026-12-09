@@ -6,11 +6,10 @@ import {httpPerformanceMonitor} from "./phase36-performance";
 /** Fail closed on unsafe deployment configuration, without affecting local Expo/Next development. */
 export function validateProductionEnvironment(env:NodeJS.ProcessEnv=process.env):void{
  if(env.NODE_ENV!=="production")return;
- const required=["DATABASE_URL","BETTER_AUTH_SECRET","BETTER_AUTH_URL","MAIL_FROM"];
+ const required=["DATABASE_URL","BETTER_AUTH_SECRET","BETTER_AUTH_URL","TRUSTED_ORIGINS","MAIL_FROM"];
  // The API can serve mobile clients without a separately deployed web frontend.
  // A public web URL must be configured before issuing web-only recovery links.
  if(env.PUBLIC_WEB_URL)required.push("PUBLIC_WEB_URL");
- if(env.TRUSTED_ORIGINS)required.push("TRUSTED_ORIGINS");
  const smtp=env.MAIL_MODE==="smtp";
  const resend=env.MAIL_MODE==="resend"||(!env.MAIL_MODE&&!!env.RESEND_API_KEY);
  if(smtp)required.push("SMTP_HOST","SMTP_USER","SMTP_PASSWORD");
