@@ -109,10 +109,14 @@ async function main(){
    username:"waiter_work",currentPassword:created.employee.temporaryPassword,
    newPassword:"P45secureWaiterNew123456!"},waiter),200);
  assert.equal(activation.activated,true);
- assert.equal((await req("/api/tenant/settings","GET",undefined,waiter)).status,403,
+ assert.equal((await req("/api/tenant/settings","GET",undefined,waiter)).status,401,
+  "The initial waiter session is revoked during credential rotation");
+ const activeWaiter=await loginName("waiter_work","P45secureWaiterNew123456!");
+ await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},activeWaiter),200);
+ assert.equal((await req("/api/tenant/settings","GET",undefined,activeWaiter)).status,403,
   "Activated waiter is still not a restaurant manager");
  assert.equal((await req("/api/tenant/provisioning/employees","POST",
-   {name:"No",username:"illegal_staff",role:"owner"},waiter)).status,403);
+   {name:"No",username:"illegal_staff",role:"owner"},activeWaiter)).status,403);
  const [accountRecord]=await db.select({id:account.id}).from(account)
   .where(and(eq(account.userId,ownerRow!.id),eq(account.providerId,"credential"))).limit(1);
  assert.ok(accountRecord);
