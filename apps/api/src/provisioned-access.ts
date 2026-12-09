@@ -207,7 +207,8 @@ restaurantAccessRouter.post("/activate",endpoint(async(req,res)=>{
  }catch{
   failure(res,409,"ACTIVATION_RETRY","Credentials changed partly. Sign in with the new password and contact the owner.");return;
  }
- secureReply(res,{activated:true});
+ // Rotation invalidates the original session. Require a fresh login and tenant bind.
+ secureReply(res,{activated:true,reauthenticate:true});
 }));
 
 /** Session-scoped firewall. Legacy email accounts are allowed during migration;
