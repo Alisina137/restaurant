@@ -54,6 +54,7 @@ export function RoleShell({children}:{children:React.ReactNode}){
     setLoadError("");
     try{
       const result=await getContext();
+      if(result.needsActivation){router.replace("/activate-account");return;}
       if(webAreaFor(result.role)!==area){router.replace(result.defaultRoute);return;}
       setWorkspace(result);
     }catch(error){
