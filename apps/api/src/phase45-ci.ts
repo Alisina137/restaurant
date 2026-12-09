@@ -120,6 +120,38 @@ async function main(){
  const [accountRecord]=await db.select({id:account.id}).from(account)
   .where(and(eq(account.userId,ownerRow!.id),eq(account.providerId,"credential"))).limit(1);
  assert.ok(accountRecord);
+ // Recovery may only be issued by the correct tenant owner. Reset makes old
+ // credentials unusable, invalidates all sessions, and requires activation.
+ const [waiterIdentity]=await db.select({id:user.id}).from(user)
+  .where(eq(user.username,restaurantLoginUsername(slug,"waiter_work"))).limit(1);
+ assert.ok(waiterIdentity);
+ assert.equal((await req("/api/tenant/provisioning/employees/"+waiterIdentity!.id+"/reset",
+   "POST",{},activeWaiter)).status,403);
+ assert.equal((await req("/api/tenant/provisioning/employees/"+waiterIdentity!.id+"/reset",
+   "POST",{},oldOwner)).status,404,
+  "Another restaurant owner cannot reset this tenant's staff");
+ const recovered=await asJson<EmployeeCreation>(
+   await req("/api/tenant/provisioning/employees/"+waiterIdentity!.id+"/reset",
+    "POST",{},ownerCookie),200);
+ assert.ok(recovered.employee.username.startsWith("reset_"));
+ assert.ok(recovered.employee.temporaryPassword.length>20);
+ assert.equal((await req("/api/tenant/settings","GET",undefined,activeWaiter)).status,401,
+  "Credential reissue revokes all old sessions");
+ const resetWaiter=await loginName(recovered.employee.username,
+   recovered.employee.temporaryPassword);
+ assert.equal((await req("/api/tenant/settings","GET",undefined,resetWaiter)).status,428);
+ await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},resetWaiter),200);
+ assert.equal((await req("/api/tenant/settings","GET",undefined,resetWaiter)).status,428,
+  "Reset accounts must repeat both temporary credential changes");
+ assert.equal((await req("/api/platform/provisioning/restaurants/"+initial.restaurant.id+
+  "/owner-reset","POST",{},ownerCookie)).status,403);
+ const resetOwner=await asJson<RestaurantCreation>(
+  await req("/api/platform/provisioning/restaurants/"+initial.restaurant.id+
+   "/owner-reset","POST",{},platform),200);
+ assert.ok(resetOwner.owner.username.startsWith("reset_"));
+ assert.equal((await req("/api/tenant/staff","GET",undefined,ownerCookie)).status,401,
+  "Platform-initiated owner recovery revokes all old owner sessions");
+
  const activeSessions=await db.select().from(restaurantSession).where(eq(restaurantSession.userId,ownerRow!.id));
  assert.ok(activeSessions.length>=1);
  console.info("PASS P45 provisioned security: platform-only restaurant, one-time owner & waiter, scoped role/restaurant, bound sessions, both credentials rotated, legacy preserved.");
