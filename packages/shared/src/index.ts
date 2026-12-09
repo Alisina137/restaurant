@@ -4,6 +4,18 @@ export type StaffRole = "owner" | "manager" | "waiter" | "kitchen" | "cashier";
 export type Role = StaffRole | "platform_admin";
 export type WebArea = "app" | "kitchen" | "cashier" | "platform";
 
+/** Restaurant-specific login alias. Selecting a restaurant never grants a role:
+ * backend must also validate authenticated membership and bind the session. */
+export function restaurantLoginUsername(slug:string,username:string):string{
+ const cleanSlug=slug.trim().toLowerCase(),alias=username.trim().toLowerCase();
+ if(!/^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$/.test(cleanSlug)||
+    !/^[a-z][a-z0-9_]{2,29}$/.test(alias))
+   throw new Error("INVALID_RESTAURANT_USERNAME");
+ const combined=cleanSlug.replace(/-/g,"_")+"__"+alias;
+ if(combined.length>100)throw new Error("INVALID_RESTAURANT_USERNAME");
+ return combined;
+}
+
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && LOCALES.some((locale) => locale === value);
 }
