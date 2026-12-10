@@ -48,6 +48,8 @@ jobs:
         with:
           node-version: "22"
       - run: pnpm install --no-frozen-lockfile
+      - name: Verify Android preview EAS configuration
+        run: node --test scripts/verify-step4-eas.test.mjs
       - run: pnpm ui:verify
       - run: pnpm nav:verify
       - run: pnpm interaction:verify
