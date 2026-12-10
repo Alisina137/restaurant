@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { eq, sql } from "drizzle-orm";
 import { auth } from "./auth";
+import { emailProvider } from "./email";
 import { db, pool } from "./db";
 import { platformAdmin, user } from "./schema";
 
@@ -17,12 +18,15 @@ async function main() {
   const password = process.env.PLATFORM_ADMIN_INITIAL_PASSWORD;
   if (process.env.ALLOW_PLATFORM_BOOTSTRAP !== "true" ||
       process.env.NODE_ENV !== "production" ||
-      !email || email !== allowed || email !== "alisinasarwari137@gmail.com") {
+      !email || email !== allowed) {
     throw new Error("Bootstrap denied: require production mode, explicit bootstrap flag, and the authorized exact email.");
   }
   if (!process.env.DATABASE_URL || !process.env.BETTER_AUTH_SECRET ||
       !process.env.BETTER_AUTH_URL?.startsWith("https://")) {
     throw new Error("Bootstrap requires a production DATABASE_URL, BETTER_AUTH_SECRET and HTTPS BETTER_AUTH_URL.");
+  }
+  if (!["smtp", "resend"].includes(emailProvider()) || !process.env.MAIL_FROM) {
+    throw new Error("A real email delivery provider must be configured for account verification.");
   }
   const admins = await db.select({ count: sql<number>`count(*)::int` }).from(platformAdmin);
   if ((admins[0]?.count ?? 0) !== 0) {
