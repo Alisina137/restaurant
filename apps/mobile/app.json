@@ -6,7 +6,6 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "plugins": [
       "expo-router",
       "expo-secure-store"
@@ -25,7 +24,14 @@
     },
     "updates": {
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/4175e521-e007-4ee0-814a-5715d8ed5b32"
+    },
+    "owner": "alisina137",
+    "extra": {
+      "eas": {
+        "projectId": "4175e521-e007-4ee0-814a-5715d8ed5b32"
+      }
     }
   }
 }
