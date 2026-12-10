@@ -14,7 +14,8 @@
     "seed:dev": "tsx src/seed-dev.ts",
     "platform:grant": "tsx src/grant-platform-admin.ts",
     "backup:rehearsal": "node scripts/backup-rehearsal.mjs",
-    "platform:enroll": "tsx src/enroll-platform-admin.ts"
+    "platform:enroll": "tsx src/enroll-platform-admin.ts",
+    "providers:smoke": "tsx src/provider-live-smoke.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.25",
