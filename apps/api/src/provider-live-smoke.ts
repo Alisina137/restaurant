@@ -11,6 +11,19 @@ import { loadMenuImage, removeMenuImage, s3Configured, storageProvider, storeMen
  * Usage: pnpm --filter @dineflow/api providers:smoke --email user@example.com
  *        pnpm --filter @dineflow/api providers:smoke --storage
  */
+/** Only an error name and numeric HTTP status are safe to print.
+ * SDK error messages can contain signed URLs, headers, or sensitive metadata.
+ */
+export function safeProviderError(error: unknown): string {
+  if (!error || typeof error !== "object") return "Unknown";
+  const value = error as { name?: unknown; $metadata?: { httpStatusCode?: unknown } };
+  const name = typeof value.name === "string" && /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value.name)
+    ? value.name : "Unknown";
+  const status = value.$metadata?.httpStatusCode;
+  return typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599
+    ? name + " (HTTP " + status + ")" : name;
+}
+
 async function main() {
   const mode = process.argv[2];
   if (!["--email", "--storage"].includes(mode ?? "")) {
@@ -37,25 +50,29 @@ async function main() {
   const payload = Buffer.from("RIFF0000WEBPVP8  DINEFLOW-PROVIDER-SMOKE-" + randomUUID());
   let uploaded = false;
   let failed = false;
+  let stage: "upload" | "readback" = "upload";
   try {
     await storeMenuImage(key, payload);
     uploaded = true;
+    stage = "readback";
     const readback = await loadMenuImage(key);
     if (readback.length !== payload.length || !timingSafeEqual(readback, payload)) {
-      throw new Error("S3 readback does not match the uploaded bytes.");
+      throw new Error("ReadbackMismatch");
     }
     console.info("S3: temporary upload and authenticated readback passed.");
-  } catch {
+  } catch (error) {
     failed = true;
-    console.error("S3: upload or readback failed. Check endpoint, bucket, credentials and permissions.");
+    console.error("S3 " + stage + " failed: " + safeProviderError(error)
+      + ". Check the configured endpoint, bucket, credential and permissions.");
   } finally {
     if (uploaded) {
       try {
         await removeMenuImage(key);
         console.info("S3: temporary object deletion passed.");
-      } catch {
+      } catch (error) {
         failed = true;
-        console.error("S3: temporary object cleanup failed. Investigate the test object before retrying.");
+        console.error("S3 cleanup failed: " + safeProviderError(error)
+          + ". Investigate the temporary test object before retrying.");
       }
     }
   }
