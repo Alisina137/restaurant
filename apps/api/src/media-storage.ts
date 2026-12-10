@@ -19,6 +19,8 @@ function s3Client() {
   return new S3Client({
     endpoint: endpoint.toString(), region: process.env.S3_REGION!,
     forcePathStyle: true,
+    // Neon S3 compatibility: do not add optional SDK-generated request checksums.
+    requestChecksumCalculation: "WHEN_REQUIRED",
     credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!,
       secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! }
   });
