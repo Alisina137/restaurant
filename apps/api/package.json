@@ -13,7 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "seed:dev": "tsx src/seed-dev.ts",
     "platform:grant": "tsx src/grant-platform-admin.ts",
-    "backup:rehearsal": "node scripts/backup-rehearsal.mjs"
+    "backup:rehearsal": "node scripts/backup-rehearsal.mjs",
+    "platform:enroll": "tsx src/enroll-platform-admin.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.25",
