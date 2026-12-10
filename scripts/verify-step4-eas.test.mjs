@@ -24,6 +24,9 @@ test("Step 4 preview uses installable Android APK and public HTTPS API", () => {
   assert.equal(eas.build?.preview?.distribution, "internal");
   assert.equal(eas.build?.preview?.channel, "preview");
   assert.equal(eas.build?.preview?.environment, "preview");
+  assert.equal(eas.build?.preview?.pnpm, "10.20.0");
+  assert.equal(eas.build?.preview?.corepack, true);
+  assert.equal(eas.build?.preview?.env?.EAS_NO_FROZEN_LOCKFILE, "1");
   assert.equal(eas.build?.preview?.env?.EXPO_PUBLIC_API_URL, api);
   assert.equal(eas.build?.production?.channel, "production");
   assert.match(new URL(eas.build.preview.env.EXPO_PUBLIC_API_URL).protocol, /^https:$/);
