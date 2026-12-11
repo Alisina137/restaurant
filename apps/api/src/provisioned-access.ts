@@ -82,7 +82,7 @@ async function resetAccount(tx:Tx,target:{userId:string;tenantId:string;slug:str
  await tx.update(account).set({password,updatedAt:new Date()})
   .where(and(eq(account.userId,target.userId),eq(account.providerId,"credential")));
  await tx.update(provisionedAccount).set({initialUsername:qualified,
-  rotationRequired:true,rotatedAt:null})
+  rotationRequired:true,rotatedAt:null,temporaryExpiresAt:new Date(Date.now()+7*86400000)})
   .where(eq(provisionedAccount.userId,target.userId));
  await tx.delete(session).where(eq(session.userId,target.userId));
  await tx.insert(auditEvent).values({id:randomUUID(),tenantId:target.tenantId,userId:actorId,
@@ -226,6 +226,9 @@ restaurantAccessRouter.post("/bind",endpoint(async(req,res)=>{
  if(!matched){failure(res,403,"ACCESS_DENIED","Invalid credentials or restaurant.");return;}
  const [issued]=await db.select().from(provisionedAccount)
   .where(eq(provisionedAccount.userId,caller.user.id)).limit(1);
+ if(issued?.rotationRequired&&issued.temporaryExpiresAt<=new Date()){
+  failure(res,403,"TEMPORARY_CREDENTIAL_EXPIRED","Request new temporary credentials from your restaurant owner.");return;
+ }
  if(issued&&issued.tenantId!==matched.tenantId){
   failure(res,403,"ACCESS_DENIED","Invalid credentials or restaurant.");return;
  }
@@ -248,7 +251,7 @@ restaurantAccessRouter.post("/activate",endpoint(async(req,res)=>{
   .where(eq(provisionedAccount.userId,caller.user.id)).limit(1);
  const [bound]=await db.select().from(restaurantSession)
   .where(eq(restaurantSession.sessionId,caller.session.id)).limit(1);
- if(!record||!record.rotationRequired||!bound||bound.tenantId!==record.tenantId){
+ if(!record||!record.rotationRequired||record.temporaryExpiresAt<=new Date()||!bound||bound.tenantId!==record.tenantId){
   failure(res,403,"ACTIVATION_UNAVAILABLE","First select your assigned restaurant.");return;
  }
  const username=str(req.body?.username,30).toLowerCase();
@@ -273,7 +276,7 @@ restaurantAccessRouter.post("/activate",endpoint(async(req,res)=>{
   const [liveSession]=await tx.select().from(session).where(and(eq(session.id,caller.session.id),eq(session.userId,caller.user.id))).limit(1);
   const [binding]=await tx.select().from(restaurantSession).where(and(eq(restaurantSession.sessionId,caller.session.id),eq(restaurantSession.userId,caller.user.id))).limit(1);
   const [membership]=await tx.select().from(tenantMembership).where(and(eq(tenantMembership.userId,caller.user.id),eq(tenantMembership.tenantId,record.tenantId),eq(tenantMembership.status,"active"))).limit(1);
-  if(!latest?.rotationRequired||latest.initialUsername!==record.initialUsername||latest.tenantId!==record.tenantId||
+  if(!latest?.rotationRequired||latest.temporaryExpiresAt<=new Date()||latest.initialUsername!==record.initialUsername||latest.tenantId!==record.tenantId||
      !liveSession||liveSession.expiresAt<=new Date()||binding?.tenantId!==latest.tenantId||!membership)return "unavailable" as const;
   const [credential]=await tx.select().from(account).where(and(eq(account.userId,caller.user.id),eq(account.providerId,"credential"))).limit(1);
   if(!credential?.password||!await verifyPassword({hash:credential.password,password:currentPassword}))return "invalid" as const;
