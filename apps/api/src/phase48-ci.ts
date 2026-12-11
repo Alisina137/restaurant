@@ -1,7 +1,7 @@
 import "dotenv/config";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
-import {eq} from "drizzle-orm";
+import {eq,inArray} from "drizzle-orm";
 import sharp from "sharp";
 import {db,pool} from "./db";
 import {tenant,location,restaurantPublicProfile,menuCategory,menuItem,menuImage,menuItemGroup,menuModifierGroup,menuModifierOption} from "./schema";
@@ -51,8 +51,18 @@ async function main(){
   await db.update(restaurantPublicProfile).set({published:false}).where(eq(restaurantPublicProfile.tenantId,id));assert.equal((await get(base+"/images/"+image)).status,404);
   console.info("PASS P48: public menu filtering, paging, prices, item options, media and strict tenant/publication isolation.");
  }finally{
-  // Fixtures use unique tenants; keep the disposable database intact for later suites.
-  await removeMenuImage(imageKey).catch(()=>undefined);
+  // Only these uniquely generated fixtures are removed in disposable CI.
+  await db.transaction(async tx=>{
+   await tx.delete(menuItemGroup).where(inArray(menuItemGroup.itemId,[item,sold,draft,archived,hidden,foreignItem]));
+   await tx.delete(menuModifierOption).where(inArray(menuModifierOption.groupId,[group,foreignGroup]));
+   await tx.delete(menuItem).where(inArray(menuItem.tenantId,[id,foreign]));
+   await tx.delete(menuImage).where(inArray(menuImage.tenantId,[id,foreign]));
+   await tx.delete(menuModifierGroup).where(inArray(menuModifierGroup.tenantId,[id,foreign]));
+   await tx.delete(menuCategory).where(inArray(menuCategory.tenantId,[id,foreign]));
+   await tx.delete(restaurantPublicProfile).where(inArray(restaurantPublicProfile.tenantId,[id,foreign]));
+   await tx.delete(location).where(inArray(location.tenantId,[id,foreign]));
+   await tx.delete(tenant).where(inArray(tenant.id,[id,foreign]));
+  }).finally(()=>removeMenuImage(imageKey).catch(()=>undefined));
  }
 }
 main().then(()=>pool.end()).catch(async e=>{console.error(e);await pool.end();process.exitCode=1;});
