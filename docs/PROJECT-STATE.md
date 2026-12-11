@@ -311,3 +311,10 @@ Ensure `apps/api/.env`, `apps/web/.env.local`, `apps/mobile/.env` exist and cont
 - 47I: English, Dari and Pashto UI copy, category labels, responsive web grid, virtualized mobile list. Province values are canonical English identifiers; image URLs are HTTPS links, not a new upload service.
 - 47J: unit and disposable PostgreSQL API integration tests added to required CI. Production migration and release verification must be recorded from terminal results, not inferred from this implementation note.
 - Database remains user-owned Neon; Render hosts the API and web application. Existing Phase 46 email delivery, local administrator recovery and compatible Android EAS publication remain separate acceptance items.
+
+
+## Phase 48 — Restaurant Details and Public Menus
+- Public restaurant profile and menu routes on web and Android; Menu/About tabs, multilingual names, search and category filters, availability filter, paginated list, price in AFN, item details, listed allergens and preparation time.
+- Public API reads the current published catalog for the opted-in active restaurant only. Published category and item checks, tenant and location scoping, active modifier options, image proxy through configured persistent storage; no private SKUs, internal notes or storage keys.
+- Sold-out items are visible with an explicit label. No ordering or cart mutations are introduced before Phase 49. Existing staff/QR workflows stay unchanged.
+- No schema migration required: existing catalog and public profile tables suffice. Phase 48 disposable integration suite checks visibility, paging, search, prices, modifiers, media and isolation. Release requires terminal main CI and matching Render deployments; EAS authenticated publication/device verification remains operator-side.
