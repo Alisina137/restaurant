@@ -781,7 +781,7 @@ export const onlineOrder=pgTable("online_orders",{
  subtotalMinor:integer("subtotal_minor").notNull(),lines:jsonb("lines").$type<import("@dineflow/shared").CustomerCartQuote["lines"]>().notNull(),
  fulfillmentMethod:text("fulfillment_method").$type<import("@dineflow/shared").FulfillmentMethod|"legacy">().notNull().default("legacy"),
  fulfillmentStatus:text("fulfillment_status").$type<import("@dineflow/shared").FulfillmentStatus>().notNull().default("pending"),
- deliveryFeeMinor:integer("delivery_fee_minor").notNull().default(0),totalMinor:integer("total_minor").notNull(),
+ deliveryFeeMinor:integer("delivery_fee_minor").notNull().default(0),totalMinor:integer("total_minor").generatedAlwaysAs(sql`"subtotal_minor" + "delivery_fee_minor"`).notNull(),
  fulfillmentDetails:jsonb("fulfillment_details").$type<Partial<import("@dineflow/shared").FulfillmentDetails>>().notNull().default({}),
  createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),updatedAt:timestamp("updated_at",{withTimezone:true}).notNull().defaultNow()
 },t=>[uniqueIndex("online_orders_customer_idem_idx").on(t.customerId,t.requestKey),index("online_orders_customer_recent_idx").on(t.customerId,t.createdAt,t.id),index("online_orders_restaurant_queue_idx").on(t.tenantId,t.status,t.createdAt,t.id),index("online_orders_fulfillment_queue_idx").on(t.tenantId,t.fulfillmentStatus,t.createdAt)]);
