@@ -22,7 +22,7 @@ const meta={commit:sha,runId:"456789012",runAttempt:"2",createdAt:"2026-11-20T13
 test("full production-built CI evidence is acceptable for a strictly HOLD packet",()=>{
  const p=buildPhase44Packet(safeCandidate(),meta);
  assert.equal(expectedProbeCounts.total,webRoutes.length+anonymousApi.length+roleChecks.length);
- assert.equal(expectedProbeCounts.total,58);
+ assert.equal(expectedProbeCounts.total,68); // 58 prior probes + 10 customer web/API probes
  assert.equal(p.schema,"dineflow.phase44.release-candidate.v1");
  assert.equal(p.status,"HOLD");
  assert.equal(p.decision.current,"HOLD");
@@ -36,7 +36,7 @@ test("full production-built CI evidence is acceptable for a strictly HOLD packet
  assert.equal(p.provenance.gitCommit,sha);
  assert.equal(p.provenance.githubRunId,meta.runId);
  assert.equal(p.provenance.githubRunAttempt,2);
- assert.equal(p.automatedEvidence.results.length,58);
+ assert.equal(p.automatedEvidence.results.length,expectedProbeCounts.total);
  assert.ok(p.manualGates.length>=15);
  assert.ok(p.manualGates.every(g=>g.status==="not_verified"&&
   g.evidenceRef===null&&g.reviewer===null&&g.observedAt===null));
