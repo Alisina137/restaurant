@@ -6,6 +6,7 @@ import { eq, and, sql, count, min, isNull } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { isLocale } from "@dineflow/shared";
 import { auth } from "./auth";
+import { customerAuthRouter } from "./customer-auth";
 import { db, pool } from "./db";
 import { auditEvent, tenantMembership, userPreference, orderOutbox, provisionedAccount } from "./schema";
 import { contextFor, type IdentityContext } from "./context";
@@ -66,6 +67,7 @@ app.post("/api/auth/sign-up/email",(req,res,next)=>{
 });
 app.all("/api/auth/*", toNodeHandler(auth));
 app.use(express.json({ limit: "32kb" }));
+app.use("/api/customer",customerAuthRouter);
 app.use("/api",enforceRestaurantSession);
 app.use("/api/platform/provisioning",platformProvisioningRouter);
 app.use("/api/tenant/provisioning",staffProvisioningRouter);
