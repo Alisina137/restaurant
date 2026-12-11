@@ -757,6 +757,7 @@ export const restaurantPublicProfile=pgTable("restaurant_public_profiles",{
  tenantId:text("tenant_id").primaryKey().references(()=>tenant.id,{onDelete:"cascade"}),
  published:boolean("published").notNull().default(false),
  featured:boolean("featured").notNull().default(false),
+ onlineOrdersEnabled:boolean("online_orders_enabled").notNull().default(false),
  province:text("province").notNull().default(""),
  city:text("city").notNull().default(""),
  address:text("address").notNull().default(""),
@@ -766,3 +767,18 @@ export const restaurantPublicProfile=pgTable("restaurant_public_profiles",{
  hours:jsonb("hours").$type<{day:number;open:string;close:string}[]>().notNull().default([]),
  updatedAt:timestamp("updated_at",{withTimezone:true}).notNull().defaultNow()
 },table=>[index("restaurant_public_directory_idx").on(table.published,table.province,table.cuisine,table.tenantId)]);
+
+export const onlineOrder=pgTable("online_orders",{
+ id:text("id").primaryKey(),tenantId:text("tenant_id").notNull().references(()=>tenant.id),
+ locationId:text("location_id").notNull().references(()=>location.id),customerId:text("customer_id").notNull().references(()=>customerIdentity.userId),
+ requestKey:text("request_key").notNull(),requestHash:text("request_hash").notNull(),restaurantName:text("restaurant_name").notNull(),
+ status:text("status").$type<"submitted"|"accepted"|"rejected"|"cancelled">().notNull().default("submitted"),
+ version:integer("version").notNull().default(1),currency:text("currency").notNull().default("AFN"),
+ subtotalMinor:integer("subtotal_minor").notNull(),lines:jsonb("lines").$type<import("@dineflow/shared").CustomerCartQuote["lines"]>().notNull(),
+ createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),updatedAt:timestamp("updated_at",{withTimezone:true}).notNull().defaultNow()
+},t=>[uniqueIndex("online_orders_customer_idem_idx").on(t.customerId,t.requestKey),index("online_orders_customer_recent_idx").on(t.customerId,t.createdAt,t.id),index("online_orders_restaurant_queue_idx").on(t.tenantId,t.status,t.createdAt,t.id)]);
+export const onlineOrderEvent=pgTable("online_order_events",{
+ id:text("id").primaryKey(),orderId:text("order_id").notNull().references(()=>onlineOrder.id),
+ actorId:text("actor_id").notNull().references(()=>user.id),status:text("status").notNull(),
+ createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
+},t=>[index("online_order_events_order_idx").on(t.orderId,t.createdAt)]);
