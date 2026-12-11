@@ -1,4 +1,4 @@
-# DineFlow: backend only. Local Next web remains on the developer PC.
+# DineFlow: API and Next.js web services hosted on Render.
 # This is a blueprint template, NOT an executed deployment.
 # Secret values must be entered in Render's private environment UI.
 # Media uploads REQUIRE a backed-up persistent location; Render free has
@@ -30,9 +30,8 @@ services:
         sync: false
       - key: TRUSTED_ORIGINS
         sync: false
-      # Optional until a public web frontend exists. Mobile verification uses API links.
-      # - key: PUBLIC_WEB_URL
-      #   sync: false
+      - key: PUBLIC_WEB_URL
+        value: https://dineflow-web.onrender.com
       - key: MAIL_MODE
         value: smtp
       - key: SMTP_HOST
@@ -55,3 +54,19 @@ services:
         sync: false
       - key: S3_SECRET_ACCESS_KEY
         sync: false
+
+  - type: web
+    name: dineflow-web
+    runtime: node
+    repo: https://github.com/Alisina137/restaurant
+    branch: main
+    plan: free
+    region: ohio
+    autoDeployTrigger: off
+    buildCommand: npm install -g corepack@latest --force && corepack enable && corepack prepare pnpm@10.20.0 --activate && pnpm install --no-frozen-lockfile && pnpm build:web
+    startCommand: pnpm --filter @dineflow/web exec next start -H 0.0.0.0 -p $PORT
+    envVars:
+      - key: NODE_VERSION
+        value: "22.13.1"
+      - key: NEXT_PUBLIC_API_URL
+        value: https://dineflow-api-npd2.onrender.com
