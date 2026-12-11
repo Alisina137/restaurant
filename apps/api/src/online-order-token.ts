@@ -1,9 +1,9 @@
 import {createHmac,randomUUID,timingSafeEqual} from "node:crypto";
 import {fail} from "./menu-helpers";
-type Claim={key:string;customer:string;slug:string;hash:string;subtotal:number;exp:number};
+type Claim={key:string;customer:string;slug:string;hash:string;subtotal:number;exp:number;fulfillment?:{hash:string;version:number;fee:number;total:number}};
 function signature(data:string){const secret=process.env.BETTER_AUTH_SECRET;if(!secret)throw Error("Order signing unavailable");return createHmac("sha256",secret).update("dineflow-online-review-v1:"+data).digest("base64url");}
-export function issueOrderToken(customer:string,slug:string,hash:string,subtotal:number){
- const claim:Claim={key:randomUUID(),customer,slug,hash,subtotal,exp:Date.now()+15*60_000};
+export function issueOrderToken(customer:string,slug:string,hash:string,subtotal:number,fulfillment?:Claim["fulfillment"]){
+ const claim:Claim={key:randomUUID(),customer,slug,hash,subtotal,fulfillment,exp:Date.now()+15*60_000};
  const data=Buffer.from(JSON.stringify(claim)).toString("base64url");return data+"."+signature(data);
 }
 export function verifyOrderToken(token:unknown,customer:string,slug:string):Claim{
