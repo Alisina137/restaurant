@@ -301,3 +301,13 @@ Ensure `apps/api/.env`, `apps/web/.env.local`, `apps/mobile/.env` exist and cont
 - New login/activation interfaces on web and waiter Expo; previous public registration replaced by an explanatory screen. Owner and platform provisioning screens added; legacy email invitations retired from issuance but historic records remain. Disposable CI-only legacy signup permitted to support original regression suites.
 - **Critical deployment evidence**: connected Neon `restaurant` project has 1 restaurant/3 users/3 memberships/zero platform admins (as audited 2026-12-09); no DineFlow service on Render; EAS project/build/update identities absent. No live migration, hosted Render API, Android APK or OTA has been performed. Netlify unchanged by explicit user request. Production needs verified platform bootstrap, secure provider environment, durable media, reachable auth callback, and Expo project linking. See `docs/PHASE-45-SECURITY-DEPLOYMENT.md`.
 - Phase 45 implementation PR and CI integration pending verification and merger. Do not call this released until verified.
+
+
+## Phase 47 — Public Restaurant Directory and Discovery (SDW v9.1)
+
+- 47A/B: migration 0020 adds a separate, opt-in public profile; owner-only editing is scoped to the authenticated tenant and audited.
+- 47C/D: guest-accessible mobile and web directory, profile details and customer account links; public profile editor and platform featured controls.
+- 47E/F/G/H: bounded pagination, name/province/city/cuisine filtering, recommended or name sorting, platform-controlled featured status, Kabul-time weekly opening hours (including overnight), explicit publish/unpublish, automatic exclusion of suspended/pending tenants.
+- 47I: English, Dari and Pashto UI copy, category labels, responsive web grid, virtualized mobile list. Province values are canonical English identifiers; image URLs are HTTPS links, not a new upload service.
+- 47J: unit and disposable PostgreSQL API integration tests added to required CI. Production migration and release verification must be recorded from terminal results, not inferred from this implementation note.
+- Database remains user-owned Neon; Render hosts the API and web application. Existing Phase 46 email delivery, local administrator recovery and compatible Android EAS publication remain separate acceptance items.
