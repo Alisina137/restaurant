@@ -260,7 +260,7 @@ restaurantAccessRouter.post("/activate",endpoint(async(req,res)=>{
   failure(res,400,"INVALID_USERNAME","Choose a different valid username.");return;
  }
  if(!org||record.initialUsername===nextUsername||typeof currentPassword!=="string"||
-   typeof newPassword!=="string"||newPassword.length<12||newPassword.length>128||
+   currentPassword.length>128||typeof newPassword!=="string"||newPassword.length<12||newPassword.length>128||
    currentPassword===newPassword){
   failure(res,400,"INVALID_ACTIVATION","Change both your temporary username and password.");return;
  }
