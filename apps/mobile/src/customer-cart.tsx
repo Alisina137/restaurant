@@ -31,13 +31,13 @@ export function useCustomerCart(slug:string){
  return {entries:ready?entries:[],ready,storageError,change};
 }
 function Button({label,action,disabled=false}:{label:string;action:()=>void;disabled?:boolean}){return <Pressable accessibilityRole="button" disabled={disabled} style={[s.button,disabled&&{opacity:.5}]} onPress={action}><Text style={s.buttonText}>{label}</Text></Pressable>;}
-export function DishCartForm({item,locale,entries,onChange,onCart}:{item:PublicMenuItem;locale:Locale;entries:CustomerCartEntry[];onChange:(next:CustomerCartEntry[])=>void;onCart:()=>void}){
+export function DishCartForm({slug,item,locale,entries,onChange,onCart}:{slug:string;item:PublicMenuItem;locale:Locale;entries:CustomerCartEntry[];onChange:(next:CustomerCartEntry[])=>void;onCart:()=>void}){
  const c=cartCopy(locale),[selected,setSelected]=useState<Record<string,string[]>>({}),[quantity,setQuantity]=useState(1),[note,setNote]=useState(""),[error,setError]=useState(false);
  const entry=makeCartEntry(item,selected,quantity,note);
  return <View style={s.panel}>{item.groups.map(g=><View key={g.id} style={{gap:8}}><Text style={s.heading}>{menuName(g,locale)} ({g.minSelections}–{g.maxSelections})</Text>{g.options.map(o=><Pressable accessibilityRole="checkbox" accessibilityState={{checked:(selected[g.id]??[]).includes(o.id)}} key={o.id} style={s.choice} onPress={()=>setSelected(v=>selectCartOption(v,g,o.id))}><Text style={s.text}>{(selected[g.id]??[]).includes(o.id)?"✓":"○"} {menuName(o,locale)} · {menuPrice(o.deltaMinor,locale)}</Text></Pressable>)}</View>)}
  <Text style={s.heading}>{c.quantity}</Text><View style={s.row}><Button label="−" disabled={quantity<=1} action={()=>setQuantity(v=>v-1)}/><Text style={s.heading}>{quantity}</Text><Button label="+" disabled={quantity>=99} action={()=>setQuantity(v=>v+1)}/></View>
  <TextInput accessibilityLabel={c.note} placeholder={c.note} multiline maxLength={250} value={note} onChangeText={setNote} style={s.input}/>{error&&<Text accessibilityRole="alert" style={s.error}>{c.limit}</Text>}
- <Button disabled={!entry} label={c.add+(entry?" · "+menuPrice(entry.unitMinor*quantity,locale):"")} action={()=>{if(!entry)return;const next=addCartEntry(entries,entry);if(!next){setError(true);return;}onChange(next);onCart();}}/>{!entry&&!item.soldOut&&<Text style={s.text}>{c.required}</Text>}</View>;
+ <Button disabled={!entry} label={c.add+(entry?" · "+menuPrice(entry.unitMinor*quantity,locale):"")} action={()=>void (async()=>{if(!entry)return;try{if(await SecureStore.getItemAsync("dineflow.online-pending.v1."+slug)){onCart();return;}}catch{setError(true);return;}const next=addCartEntry(entries,entry);if(!next){setError(true);return;}onChange(next);onCart();})()}/>{!entry&&!item.soldOut&&<Text style={s.text}>{c.required}</Text>}</View>;
 }
 export function CustomerCartPanel({slug,locale,entries,onChange,onBack,storageError}:{slug:string;locale:Locale;entries:CustomerCartEntry[];onChange:(next:CustomerCartEntry[])=>void;onBack:()=>void;storageError:boolean}){
  const c=cartCopy(locale),[quote,setQuote]=useState<CustomerCartQuote|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[login,setLogin]=useState(false);
@@ -46,10 +46,11 @@ export function CustomerCartPanel({slug,locale,entries,onChange,onBack,storageEr
  const submitLock=useRef(false);
  useEffect(()=>{let active=true;void SecureStore.getItemAsync(pendingKey).then(v=>{if(active){setPending(v??"");setPendingReady(true);}}).catch(()=>{if(active)setOrderError(o.error);});return()=>{active=false;};},[pendingKey]);
  async function submit(){
-  const token=pending||quote?.orderToken;if(!token||submitLock.current||!pendingReady)return;
+  if(submitLock.current||!pendingReady)return;
+  submitLock.current=true;let token:string|undefined;try{token=(await SecureStore.getItemAsync(pendingKey))||pending||quote?.orderToken;}catch{setOrderError(o.error);submitLock.current=false;return;}if(!token){submitLock.current=false;return;}
   submitLock.current=true;setSending(true);setOrderError("");
   try{
-   if(!pending){await SecureStore.setItemAsync(pendingKey,token);setPending(token);}
+   await SecureStore.setItemAsync(pendingKey,token);setPending(token);
    const result=await floorRequest<OnlineOrder>("/api/customer/orders/submit/"+encodeURIComponent(slug),{method:"POST",body:{token,lines:entries.map(e=>e.line)}});
    setReceipt(result);
   }catch(e){
@@ -58,7 +59,7 @@ export function CustomerCartPanel({slug,locale,entries,onChange,onBack,storageEr
    else setOrderError(o.uncertain);
   }finally{submitLock.current=false;setSending(false);}
  }
- async function acknowledge(){if(!receipt)return;onChange([]);try{await SecureStore.deleteItemAsync(pendingKey);setPending("");setReceipt(null);setQuote(null);}catch{setOrderError(o.error);}}
+ async function acknowledge(){if(!receipt)return;try{if(await SecureStore.getItemAsync(pendingKey)!==pending){setOrderError(o.uncertain);return;}onChange([]);await pendingWrites.get("dineflow-cart-v1."+slug);await SecureStore.deleteItemAsync(pendingKey);setPending("");setReceipt(null);setQuote(null);}catch{setOrderError(o.error);}}
  const seq=useRef(0),fingerprint=JSON.stringify(entries);
  useEffect(()=>{seq.current++;setQuote(null);setError("");setLogin(false);setBusy(false);return()=>{seq.current++;};},[slug,fingerprint]);
  async function check(review:boolean){if(!entries.length||busy||pending||!pendingReady)return;const n=++seq.current;setBusy(true);setError("");setLogin(false);setQuote(null);
@@ -69,7 +70,7 @@ export function CustomerCartPanel({slug,locale,entries,onChange,onBack,storageEr
  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.screen}><Button label={c.back} disabled={sending} action={onBack}/><Text style={s.title}>{c.cart}</Text><Button label={o.mine} action={()=>router.push("/customer-orders")}/>{receipt&&<View style={s.card}><Text style={s.heading}>{o.received}</Text><Text style={s.text}>{receipt.id}</Text><Text style={s.text}>{o[receipt.status]} · {menuPrice(receipt.subtotalMinor,locale)}</Text><Button label={o.done} action={()=>void acknowledge()}/></View>}{orderError&&<Text accessibilityRole="alert" style={s.error}>{orderError}</Text>}{!!pending&&!receipt&&<View style={s.card}><Text style={s.text}>{o.uncertain}</Text><Button label={sending?o.sending:o.retry} disabled={sending} action={()=>void submit()}/></View>}{storageError&&<Text style={s.error}>{c.storage}</Text>}{!entries.length?<Text style={s.text}>{c.empty}</Text>:<>
  {entries.map((e,i)=><View key={cartKey(e)+i} style={s.card}><Text style={s.heading}>{menuName(e.name,locale)}</Text>{e.optionNames.map((o,j)=><Text key={j} style={s.text}>{menuName(o,locale)}</Text>)}{!!e.line.note&&<Text style={s.text}>{e.line.note}</Text>}<Text style={s.heading}>{menuPrice(quote?.lines[i]?.lineTotalMinor??e.unitMinor*e.line.quantity,locale)}</Text><View style={s.row}><Button label="−" disabled={!!pending||!pendingReady||sending||e.line.quantity<=1} action={()=>onChange(entries.map((x,j)=>j===i?{...x,line:{...x.line,quantity:x.line.quantity-1}}:x))}/><Text style={s.text}>{c.quantity}: {e.line.quantity}</Text><Button label="+" disabled={!!pending||!pendingReady||sending||e.line.quantity>=99} action={()=>onChange(entries.map((x,j)=>j===i?{...x,line:{...x.line,quantity:x.line.quantity+1}}:x))}/><Button label={c.remove} disabled={!!pending||!pendingReady||sending} action={()=>onChange(entries.filter((_,j)=>j!==i))}/></View></View>)}
  <Text style={s.heading}>{quote?c.total:c.subtotal}: {menuPrice(quote?.subtotalMinor??subtotal,locale)}</Text>{quote&&<Text style={s.text}>{quote.checkoutReviewed?c.review:c.verified} · {new Date(quote.checkedAt).toLocaleTimeString()}</Text>}{error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}{login&&<Button label={c.account} action={()=>router.push("/customer-account")}/>}
- {busy&&<ActivityIndicator color={theme.brand}/>}<Button label={c.quote} disabled={busy||!!pending||!pendingReady||sending} action={()=>void check(false)}/><Button label={c.review} disabled={busy} action={()=>void check(true)}/><Button label={c.clear} disabled={busy||!!pending||!pendingReady||sending} action={()=>onChange([])}/>
+ {busy&&<ActivityIndicator color={theme.brand}/>}<Button label={c.quote} disabled={busy||!!pending||!pendingReady||sending} action={()=>void check(false)}/><Button label={c.review} disabled={busy||!!pending||!pendingReady||sending} action={()=>void check(true)}/><Button label={c.clear} disabled={busy||!!pending||!pendingReady||sending} action={()=>onChange([])}/>
  {quote?.checkoutReviewed&&!pending&&!receipt&&(quote.orderToken?<View style={s.card}><Text style={s.text}>{o.confirm}</Text><Button label={o.submit} disabled={sending||!pendingReady} action={()=>void submit()}/></View>:<Text style={s.text}>{o.unavailable}</Text>)}
  </>}<Text style={s.text}>{o.pending}</Text></ScrollView>;
 }
