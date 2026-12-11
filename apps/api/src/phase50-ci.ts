@@ -6,7 +6,7 @@ import {and,eq,count,inArray} from "drizzle-orm";
 import {db,pool} from "./db";
 import {tenant,location,user,account,customerIdentity,restaurantPublicProfile,menuCategory,menuItem,onlineOrder,onlineOrderEvent,orderRound} from "./schema";
 import {legacyFixtureMode} from "./restaurant-provisioning-policy";
-import {emptyDirectoryProfile,type CustomerCartQuote,type OnlineOrder,type OnlineOrderPage} from "@dineflow/shared";
+import {emptyDirectoryProfile,type CustomerCartQuote,type OnlineOrder,type OnlineOrderPage,type OrderUpdates,orderTimeline} from "@dineflow/shared";
 if(!legacyFixtureMode())throw Error("Disposable CI database required");
 const root=process.env.E2E_API_URL??"http://localhost:4000",uid=()=>randomUUID();
 async function req(path:string,method="GET",body?:unknown,cookie?:string){return fetch(root+path,{method,headers:{"Content-Type":"application/json",Origin:"http://localhost:3000",...(cookie?{Cookie:cookie}:{})},body:body===undefined?undefined:JSON.stringify(body)});}
@@ -66,6 +66,17 @@ async function main(){
   assert.equal(deliveryOrder.totalMinor,25000);assert.equal(deliveryOrder.fulfillmentDetails.address,delivery.address);
   assert.equal((await req(queue+"/"+deliveryOrder.id+"/decision","POST",{version:1,status:"accepted"},owner)).status,200);
   for(const [version,status] of [[2,"preparing"],[3,"ready"],[4,"out_for_delivery"],[5,"completed"]] as const)assert.equal((await req(queue+"/"+deliveryOrder.id+"/fulfillment","POST",{version,status},owner)).status,200);
+  const tracking="/api/customer/orders/"+deliveryOrder.id+"/tracking";
+  const response=await req(tracking,"GET",undefined,a.cookie);assert.equal(response.status,200);assert.equal(response.headers.get("cache-control"),"no-store");
+  const track=await response.json() as OrderUpdates;assert.deepEqual(orderTimeline(track.updates).map(e=>e.fulfillmentStatus??e.status),["submitted","accepted","preparing","ready","out_for_delivery","completed"]);
+  for(const e of track.updates){assert.equal(e.orderId,deliveryOrder.id);assert.deepEqual(Object.keys(e).sort(),["createdAt","fulfillmentStatus","id","orderId","restaurantName","status"]);}
+  assert.equal((await req(tracking,"GET",undefined,b.cookie)).status,404);assert.equal((await req(tracking)).status,401);assert.equal((await req(tracking,"GET",undefined,waiter)).status,403);
+  const inbox=await (await req("/api/customer/orders/updates","GET",undefined,a.cookie)).json() as OrderUpdates;assert.ok(inbox.updates.some(e=>e.orderId===deliveryOrder.id&&e.fulfillmentStatus==="completed"));assert.ok(inbox.updates.every(e=>["accepted","rejected"].includes(e.status)));assert.ok(inbox.updates.length<=20);
+  const otherInbox=await (await req("/api/customer/orders/updates","GET",undefined,b.cookie)).json() as OrderUpdates;assert.equal(otherInbox.updates.length,0);
+  assert.equal((await req(queue+"/updates","GET",undefined,waiter)).status,403);assert.equal((await req(queue+"/updates","GET",undefined,a.cookie)).status,403);
+  const staffInbox=await (await req(queue+"/updates","GET",undefined,owner)).json() as OrderUpdates;assert.ok(staffInbox.updates.some(e=>e.orderId===deliveryOrder.id));assert.ok(staffInbox.updates.every(e=>e.status==="submitted"));
+  assert.equal((await req(queue+"/"+deliveryOrder.id+"/tracking","GET",undefined,owner)).status,200);
+  console.info("PASS P52: committed tracking, private update feeds, role isolation and chronological lifecycle.");
   const feeQuote=await review(delivery);assert.equal((await req(queue+"/fulfillment-settings","PUT",{...settings,fulfillmentVersion:2,deliveryFeeMinor:6000},owner)).status,200);
   assert.equal((await req(submit,"POST",{token:feeQuote.orderToken,lines,fulfillment:delivery},a.cookie)).status,409);
   const second=await review();assert.ok(second.orderToken);

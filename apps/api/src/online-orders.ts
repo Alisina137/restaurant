@@ -140,3 +140,21 @@ staffOnlineOrdersRouter.post("/:id/fulfillment",route(async(req,res)=>{
   await tx.insert(onlineOrderEvent).values({id:randomUUID(),orderId:id,actorId:actor.id,status:"accepted",fulfillmentStatus:status});return publicOrder(row);
  });res.setHeader("Cache-Control","no-store");res.json(result);
 }));
+
+const updateFields={id:onlineOrderEvent.id,orderId:onlineOrder.id,restaurantName:onlineOrder.restaurantName,status:onlineOrderEvent.status,fulfillmentStatus:onlineOrderEvent.fulfillmentStatus,createdAt:onlineOrderEvent.createdAt};
+// Only existing committed events; no actor identifiers, contact details or private notes.
+for(const [router,isStaff] of [[customerOrdersRouter,false],[staffOnlineOrdersRouter,true]] as const){
+ router.get("/updates",route(async(req,res)=>{
+  const scope=isStaff?eq(onlineOrder.tenantId,(await staff(req)).tenantId):eq(onlineOrder.customerId,await verifiedCustomer(req));
+  const updates=await db.select(updateFields).from(onlineOrderEvent).innerJoin(onlineOrder,eq(onlineOrderEvent.orderId,onlineOrder.id)).where(and(scope,isStaff?eq(onlineOrderEvent.status,"submitted"):inArray(onlineOrderEvent.status,["accepted","rejected"]))).orderBy(desc(onlineOrderEvent.createdAt),desc(onlineOrderEvent.id)).limit(20);
+  res.setHeader("Cache-Control","no-store");res.json({updates});
+ }));
+ router.get("/:id/tracking",route(async(req,res)=>{
+  const scope=isStaff?eq(onlineOrder.tenantId,(await staff(req)).tenantId):eq(onlineOrder.customerId,await verifiedCustomer(req));
+  const id=field(req.params.id,100,"Order ID",1);
+  const updates=await db.select(updateFields).from(onlineOrderEvent).innerJoin(onlineOrder,eq(onlineOrderEvent.orderId,onlineOrder.id)).where(and(scope,eq(onlineOrder.id,id))).orderBy(onlineOrderEvent.createdAt,onlineOrderEvent.id).limit(20);
+  res.setHeader("Cache-Control","no-store");
+  if(!updates.length)fail(404,"NOT_FOUND","Order unavailable.");
+  res.json({updates});
+ }));
+}
