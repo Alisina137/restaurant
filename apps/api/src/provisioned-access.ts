@@ -1,8 +1,8 @@
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {fromNodeHeaders} from "better-auth/node";
-import {hashPassword} from "better-auth/crypto";
+import {hashPassword,verifyPassword} from "better-auth/crypto";
 import {restaurantLoginUsername} from "@dineflow/shared";
-import {and,eq} from "drizzle-orm";
+import {and,eq,sql} from "drizzle-orm";
 import {randomBytes,randomUUID} from "node:crypto";
 import {auth} from "./auth";
 import {contextFor} from "./context";
@@ -68,6 +68,7 @@ async function createAccount(tx:Tx,{tenantId,slug,name,username,role}:{
  */
 async function resetAccount(tx:Tx,target:{userId:string;tenantId:string;slug:string},
  actorId:string){
+ await tx.execute(sql`SELECT user_id FROM provisioned_accounts WHERE user_id=${target.userId} FOR UPDATE`);
  const [record]=await tx.select().from(provisionedAccount)
   .where(and(eq(provisionedAccount.userId,target.userId),
    eq(provisionedAccount.tenantId,target.tenantId))).limit(1);
@@ -265,28 +266,27 @@ restaurantAccessRouter.post("/activate",endpoint(async(req,res)=>{
  }
  const [taken]=await db.select({id:user.id}).from(user).where(eq(user.username,nextUsername)).limit(1);
  if(taken){failure(res,409,"USERNAME_TAKEN","Choose another username.");return;}
- try{
-  // Better Auth validates the old password and salts the new password.
-  // This occurs first: a failure never erroneously marks an account active.
-  await auth.api.changePassword({headers:fromNodeHeaders(req.headers),
-   body:{currentPassword,newPassword,revokeOtherSessions:true}});
- }catch{
-  failure(res,401,"INVALID_PASSWORD","The temporary password is incorrect.");return;
- }
- try{
-  await db.transaction(async tx=>{
-   await tx.update(user).set({username:nextUsername,updatedAt:new Date()})
-    .where(eq(user.id,caller.user.id));
-   await tx.update(provisionedAccount).set({rotationRequired:false,rotatedAt:new Date()})
-    .where(and(eq(provisionedAccount.userId,caller.user.id),
-     eq(provisionedAccount.rotationRequired,true)));
-   await tx.insert(auditEvent).values({id:randomUUID(),userId:caller.user.id,
-    tenantId:record.tenantId,action:"account.first_credential_rotation",
-    details:{method:"in_person_one_time_provisioning"}});
-  });
- }catch{
-  failure(res,409,"ACTIVATION_RETRY","Credentials changed partly. Sign in with the new password and contact the owner.");return;
- }
+ const changed=await db.transaction(async tx=>{
+  // Serialize activation and owner recovery; recheck session and assignment after obtaining the lock.
+  await tx.execute(sql`SELECT user_id FROM provisioned_accounts WHERE user_id=${caller.user.id} FOR UPDATE`);
+  const [latest]=await tx.select().from(provisionedAccount).where(eq(provisionedAccount.userId,caller.user.id)).limit(1);
+  const [liveSession]=await tx.select().from(session).where(and(eq(session.id,caller.session.id),eq(session.userId,caller.user.id))).limit(1);
+  const [binding]=await tx.select().from(restaurantSession).where(and(eq(restaurantSession.sessionId,caller.session.id),eq(restaurantSession.userId,caller.user.id))).limit(1);
+  const [membership]=await tx.select().from(tenantMembership).where(and(eq(tenantMembership.userId,caller.user.id),eq(tenantMembership.tenantId,record.tenantId),eq(tenantMembership.status,"active"))).limit(1);
+  if(!latest?.rotationRequired||latest.initialUsername!==record.initialUsername||latest.tenantId!==record.tenantId||
+     !liveSession||liveSession.expiresAt<=new Date()||binding?.tenantId!==latest.tenantId||!membership)return "unavailable" as const;
+  const [credential]=await tx.select().from(account).where(and(eq(account.userId,caller.user.id),eq(account.providerId,"credential"))).limit(1);
+  if(!credential?.password||!await verifyPassword({hash:credential.password,password:currentPassword}))return "invalid" as const;
+  const password=await hashPassword(newPassword);
+  await tx.update(account).set({password,updatedAt:new Date()}).where(eq(account.id,credential.id));
+  await tx.update(user).set({username:nextUsername,updatedAt:new Date()}).where(eq(user.id,caller.user.id));
+  await tx.update(provisionedAccount).set({rotationRequired:false,rotatedAt:new Date()}).where(eq(provisionedAccount.userId,caller.user.id));
+  await tx.delete(session).where(eq(session.userId,caller.user.id));
+  await tx.insert(auditEvent).values({id:randomUUID(),userId:caller.user.id,tenantId:record.tenantId,
+   action:"account.first_credential_rotation",details:{method:"in_person_one_time_provisioning"}});
+  return "changed" as const;
+ });
+ if(changed!=="changed"){failure(res,changed==="invalid"?401:403,changed==="invalid"?"INVALID_PASSWORD":"ACTIVATION_UNAVAILABLE","Activation failed. Check your credentials and sign in again.");return;}
  // Rotation invalidates the original session. Require a fresh login and tenant bind.
  secureReply(res,{activated:true,reauthenticate:true});
 }));
