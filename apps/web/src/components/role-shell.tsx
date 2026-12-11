@@ -7,7 +7,7 @@ import {
   ChevronDown,ChevronLeft,ChevronRight,
   CircleUserRound,LogOut,Menu,PanelLeftClose,PanelLeftOpen,UtensilsCrossed,X
 } from "lucide-react";
-import {direction,t,webAreaFor,type Locale,type WebArea} from "@dineflow/shared";
+import {direction,t,directoryCopy,webAreaFor,type Locale,type WebArea} from "@dineflow/shared";
 import {authClient} from "@/lib/auth-client";
 import {ApiError,getContext,type WorkspaceContext} from "@/lib/context";
 import {WorkspaceProvider} from "./workspace-provider";
@@ -220,6 +220,8 @@ export function RoleShell({children}:{children:React.ReactNode}){
         })}
       </nav>
       <div className="sidebar-bottom workspace-sidebar-footer">
+        {workspace?.role==="owner"&&<Link className="nav-link workspace-nav-link" href="/app/public-profile"><UtensilsCrossed size={20}/><span>{directoryCopy(locale).settings}</span></Link>}
+        {workspace?.role==="platform_admin"&&<Link className="nav-link workspace-nav-link" href="/platform/directory-featured"><UtensilsCrossed size={20}/><span>{directoryCopy(locale).featured}</span></Link>}
         <Link className={"nav-link workspace-nav-link"+(currentAccount?" selected":"")}
           href={accountPath} aria-label={t(locale,"account")} aria-current={currentAccount?"page":undefined}
           title={t(locale,"account")} onClick={()=>setDrawerOpen(false)}>
