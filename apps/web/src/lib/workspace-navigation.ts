@@ -108,7 +108,8 @@ export function getWorkspaceNavigation(area: WebArea, locale: Locale): Workspace
     {id:"operations",label:L(locale,"Operations","عملیات","چارې"),icon:ClipboardCheck,items:[
       {href:"/platform/pilots",label:L(locale,"Pilot approvals","تأیید آزمایش عملی","ازمایښتي تاییدونه"),icon:ClipboardCheck},
       {href:"/platform/support",label:p12(locale,"support"),icon:Headphones},
-      {href:"/platform/audit",label:p12(locale,"audit"),icon:FileSearch}
+      {href:"/platform/audit",label:p12(locale,"audit"),icon:FileSearch},
+      {href:"/platform/reviews",label:L(locale,"Review moderation","مدیریت دیدگاه‌ها","د نظرونو اداره"),icon:ShieldCheck}
     ]},
     {id:"configuration",label:L(locale,"Configuration","تنظیمات","تنظیمات"),icon:Settings2,items:[
       {href:"/platform/settings",label:p12(locale,"settings"),icon:Settings2}

@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
-import {customerCopy,directoryCopy,onlineOrderCopy,reservationCopy,direction} from "@dineflow/shared";
+import {customerCopy,directoryCopy,onlineOrderCopy,reservationCopy,reputationCopy,direction} from "@dineflow/shared";
 import {authClient} from "@/lib/auth-client";
 import {api} from "@/lib/context";
 import {AuthLanguage,PasswordField,useAuthLocale} from "@/components/ui/auth-ui";
@@ -45,7 +45,7 @@ export default function CustomerPage(){
   <section className="auth-intro"><div className="auth-brand">DineFlow</div><div className="auth-copy"><h1>{c.title}</h1></div></section>
   <section className="auth-form-panel"><div className="auth-form-top"><AuthLanguage locale={locale} onChange={setLocale}/></div>
    <div className="auth-card"><h2>{person?c.welcome:mode==="register"?c.register:c.login}</h2><p><Link href={returnRestaurant?"/restaurants/"+returnRestaurant+"?cart=1":"/restaurants"}>{returnRestaurant?directoryCopy(locale).back:directoryCopy(locale).title}</Link></p>
-   {checking?<p role="status">{c.busy}</p>:person?<><p>{person.user.name}</p><Link href="/customer/reservations">{reservationCopy(locale).mine}</Link><p><bdi>{person.user.email}</bdi></p><button className="button button-primary button-wide" disabled={busy} onClick={()=>void logout()}>{c.logout}</button></>:<>
+   {checking?<p role="status">{c.busy}</p>:person?<><p>{person.user.name}</p><Link href="/customer/reservations">{reservationCopy(locale).mine}</Link><p><Link href="/customer/favorites">{reputationCopy(locale).favorites}</Link></p><p><bdi>{person.user.email}</bdi></p><button className="button button-primary button-wide" disabled={busy} onClick={()=>void logout()}>{c.logout}</button></>:<>
    <form onSubmit={submit}>
     {mode==="register"&&<><div className="field"><label htmlFor="customer-name">{c.name}</label><input id="customer-name" autoComplete="name" required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></div><div className="field"><label htmlFor="customer-username">{c.username}</label><input id="customer-username" dir="ltr" autoComplete="username" required pattern="[a-z][a-z0-9_]{2,29}" maxLength={30} value={username} onChange={e=>setUsername(e.target.value.toLowerCase())}/></div></>}
     <div className="field"><label htmlFor="customer-email">{c.email}</label><input id="customer-email" type="email" dir="ltr" required autoComplete="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></div>

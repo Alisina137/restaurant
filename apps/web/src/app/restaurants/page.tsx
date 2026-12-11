@@ -5,6 +5,7 @@ import {useRouter} from "next/navigation";
 import {CUISINES,PROVINCES,directoryCopy,cuisineLabel,restaurantDescription,direction,type Cuisine,type DirectoryRestaurant,type DirectoryResult} from "@dineflow/shared";
 import {AuthLanguage,useAuthLocale} from "@/components/ui/auth-ui";
 import {api} from "@/lib/context";
+import {ratingText,reputationCopy} from "@dineflow/shared";
 import "./directory.css";
 export default function Directory(){
  const router=useRouter();
@@ -22,7 +23,7 @@ export default function Directory(){
  const image=(url:string|null,cls:string)=><>{url&&<img className={cls} src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display="none";}}/>}</>;
  const state=(r:DirectoryRestaurant)=>r.openNow===null?c.unknown:r.openNow?c.open:c.closed;
  return <main className="directory" dir={direction(locale)}>
- <header className="directory-header"><strong>DineFlow</strong><nav><Link href="/customer">{c.account}</Link><Link href="/login">{c.staff}</Link><AuthLanguage locale={locale} onChange={setLocale}/></nav></header>
+ <header className="directory-header"><strong>DineFlow</strong><nav><Link href="/customer">{c.account}</Link><Link href="/customer/favorites">{reputationCopy(locale).favorites}</Link><Link href="/login">{c.staff}</Link><AuthLanguage locale={locale} onChange={setLocale}/></nav></header>
  <h1>{c.title}</h1>
  <section className="directory-filters" aria-label={c.search}>
  <label>{c.search}<input value={q} maxLength={100} onChange={e=>change(()=>setQ(e.target.value))}/></label>
@@ -34,7 +35,7 @@ export default function Directory(){
  </section>
  {error&&<div role="alert">{c.error} <button onClick={()=>setRetry(v=>v+1)}>{c.retry}</button></div>}
  {detail?<section className="directory-detail"><button onClick={()=>setDetail(null)}>{c.back}</button>{image(detail.coverUrl,"directory-cover")}{image(detail.logoUrl,"directory-logo")}<h2>{detail.name}</h2><p>{state(detail)} · {cuisineLabel(locale,detail.cuisine)}</p><p>{detail.province}, {detail.city} — {detail.address}</p><p>{restaurantDescription(detail,locale)}</p><h3>{c.hours}</h3>{detail.hours.length?detail.hours.slice().sort((a,b)=>a.day-b.day).map(h=><p key={h.day}>{c.days.split(",")[h.day]} <bdi>{h.open} – {h.close}</bdi></p>):<p>{c.unknown}</p>}</section>:<>
- <section className="directory-grid">{rows.map(r=><article className="directory-card" key={r.slug}><div className="directory-banner">{image(r.coverUrl,"directory-cover")}{image(r.logoUrl,"directory-logo")}</div><div className="directory-body"><p className="directory-meta">{r.featured?c.featured+" · ":""}{state(r)}</p><h2>{r.name}</h2><p>{r.province} · {r.city} · {cuisineLabel(locale,r.cuisine as Cuisine)}</p><p className="directory-description">{restaurantDescription(r,locale)}</p><button onClick={()=>void show(r.slug)}>{c.details}</button></div></article>)}</section>
+ <section className="directory-grid">{rows.map(r=><article className="directory-card" key={r.slug}><div className="directory-banner">{image(r.coverUrl,"directory-cover")}{image(r.logoUrl,"directory-logo")}</div><div className="directory-body"><p className="directory-meta">{r.featured?c.featured+" · ":""}{state(r)}</p><h2>{r.name}</h2><p>{ratingText(r.ratingAverage,r.ratingCount,locale)}</p><p>{r.province} · {r.city} · {cuisineLabel(locale,r.cuisine as Cuisine)}</p><p className="directory-description">{restaurantDescription(r,locale)}</p><button onClick={()=>void show(r.slug)}>{c.details}</button></div></article>)}</section>
  {!busy&&!error&&!rows.length&&<p>{c.empty}</p>}{busy&&<p role="status">{c.loading}</p>}{next!==null&&!busy&&<button onClick={()=>setOffset(next)}>{c.loadMore}</button>}</>}
  </main>;
 }
