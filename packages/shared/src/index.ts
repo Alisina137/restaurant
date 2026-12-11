@@ -112,3 +112,5 @@ export function t(locale: Locale, key: TranslationKey): string {
 export {customerCopy} from "./customer-copy";
 
 export * from "./restaurant-directory";
+
+export * from "./public-menu";
