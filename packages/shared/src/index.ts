@@ -114,3 +114,5 @@ export {customerCopy} from "./customer-copy";
 export * from "./restaurant-directory";
 
 export * from "./public-menu";
+
+export * from "./customer-cart";
