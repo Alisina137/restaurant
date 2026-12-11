@@ -134,6 +134,13 @@
       "when": 1796803200000,
       "tag": "0018_provisioned_restaurant_access",
       "breakpoints": false
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796960000000,
+      "tag": "0019_customer_identities",
+      "breakpoints": false
     }
   ]
 }

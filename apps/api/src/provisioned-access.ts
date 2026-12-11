@@ -1,8 +1,8 @@
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {fromNodeHeaders} from "better-auth/node";
-import {hashPassword} from "better-auth/crypto";
+import {hashPassword,verifyPassword} from "better-auth/crypto";
 import {restaurantLoginUsername} from "@dineflow/shared";
-import {and,eq} from "drizzle-orm";
+import {and,eq,sql} from "drizzle-orm";
 import {randomBytes,randomUUID} from "node:crypto";
 import {auth} from "./auth";
 import {contextFor} from "./context";
@@ -10,7 +10,7 @@ import {legacyFixtureMode} from "./restaurant-provisioning-policy";
 import {db} from "./db";
 import {assertCapacity} from "./phase12-entitlements";
 import {account,auditEvent,location,platformAdmin,provisionedAccount,
- restaurantSession,restaurantSetting,session,tenant,tenantMembership,
+ restaurantSession,restaurantSetting,session,tenant,tenantMembership,customerIdentity,
  tenantTrial,tenantSubscription,user,userPreference} from "./schema";
 
 /**
@@ -68,6 +68,7 @@ async function createAccount(tx:Tx,{tenantId,slug,name,username,role}:{
  */
 async function resetAccount(tx:Tx,target:{userId:string;tenantId:string;slug:string},
  actorId:string){
+ await tx.execute(sql`SELECT user_id FROM provisioned_accounts WHERE user_id=${target.userId} FOR UPDATE`);
  const [record]=await tx.select().from(provisionedAccount)
   .where(and(eq(provisionedAccount.userId,target.userId),
    eq(provisionedAccount.tenantId,target.tenantId))).limit(1);
@@ -81,7 +82,7 @@ async function resetAccount(tx:Tx,target:{userId:string;tenantId:string;slug:str
  await tx.update(account).set({password,updatedAt:new Date()})
   .where(and(eq(account.userId,target.userId),eq(account.providerId,"credential")));
  await tx.update(provisionedAccount).set({initialUsername:qualified,
-  rotationRequired:true,rotatedAt:null})
+  rotationRequired:true,rotatedAt:null,temporaryExpiresAt:new Date(Date.now()+7*86400000)})
   .where(eq(provisionedAccount.userId,target.userId));
  await tx.delete(session).where(eq(session.userId,target.userId));
  await tx.insert(auditEvent).values({id:randomUUID(),tenantId:target.tenantId,userId:actorId,
@@ -225,6 +226,9 @@ restaurantAccessRouter.post("/bind",endpoint(async(req,res)=>{
  if(!matched){failure(res,403,"ACCESS_DENIED","Invalid credentials or restaurant.");return;}
  const [issued]=await db.select().from(provisionedAccount)
   .where(eq(provisionedAccount.userId,caller.user.id)).limit(1);
+ if(issued?.rotationRequired&&issued.temporaryExpiresAt<=new Date()){
+  failure(res,403,"TEMPORARY_CREDENTIAL_EXPIRED","Request new temporary credentials from your restaurant owner.");return;
+ }
  if(issued&&issued.tenantId!==matched.tenantId){
   failure(res,403,"ACCESS_DENIED","Invalid credentials or restaurant.");return;
  }
@@ -247,7 +251,7 @@ restaurantAccessRouter.post("/activate",endpoint(async(req,res)=>{
   .where(eq(provisionedAccount.userId,caller.user.id)).limit(1);
  const [bound]=await db.select().from(restaurantSession)
   .where(eq(restaurantSession.sessionId,caller.session.id)).limit(1);
- if(!record||!record.rotationRequired||!bound||bound.tenantId!==record.tenantId){
+ if(!record||!record.rotationRequired||record.temporaryExpiresAt<=new Date()||!bound||bound.tenantId!==record.tenantId){
   failure(res,403,"ACTIVATION_UNAVAILABLE","First select your assigned restaurant.");return;
  }
  const username=str(req.body?.username,30).toLowerCase();
@@ -259,34 +263,33 @@ restaurantAccessRouter.post("/activate",endpoint(async(req,res)=>{
   failure(res,400,"INVALID_USERNAME","Choose a different valid username.");return;
  }
  if(!org||record.initialUsername===nextUsername||typeof currentPassword!=="string"||
-   typeof newPassword!=="string"||newPassword.length<12||newPassword.length>128||
+   currentPassword.length>128||typeof newPassword!=="string"||newPassword.length<12||newPassword.length>128||
    currentPassword===newPassword){
   failure(res,400,"INVALID_ACTIVATION","Change both your temporary username and password.");return;
  }
  const [taken]=await db.select({id:user.id}).from(user).where(eq(user.username,nextUsername)).limit(1);
  if(taken){failure(res,409,"USERNAME_TAKEN","Choose another username.");return;}
- try{
-  // Better Auth validates the old password and salts the new password.
-  // This occurs first: a failure never erroneously marks an account active.
-  await auth.api.changePassword({headers:fromNodeHeaders(req.headers),
-   body:{currentPassword,newPassword,revokeOtherSessions:true}});
- }catch{
-  failure(res,401,"INVALID_PASSWORD","The temporary password is incorrect.");return;
- }
- try{
-  await db.transaction(async tx=>{
-   await tx.update(user).set({username:nextUsername,updatedAt:new Date()})
-    .where(eq(user.id,caller.user.id));
-   await tx.update(provisionedAccount).set({rotationRequired:false,rotatedAt:new Date()})
-    .where(and(eq(provisionedAccount.userId,caller.user.id),
-     eq(provisionedAccount.rotationRequired,true)));
-   await tx.insert(auditEvent).values({id:randomUUID(),userId:caller.user.id,
-    tenantId:record.tenantId,action:"account.first_credential_rotation",
-    details:{method:"in_person_one_time_provisioning"}});
-  });
- }catch{
-  failure(res,409,"ACTIVATION_RETRY","Credentials changed partly. Sign in with the new password and contact the owner.");return;
- }
+ const changed=await db.transaction(async tx=>{
+  // Serialize activation and owner recovery; recheck session and assignment after obtaining the lock.
+  await tx.execute(sql`SELECT user_id FROM provisioned_accounts WHERE user_id=${caller.user.id} FOR UPDATE`);
+  const [latest]=await tx.select().from(provisionedAccount).where(eq(provisionedAccount.userId,caller.user.id)).limit(1);
+  const [liveSession]=await tx.select().from(session).where(and(eq(session.id,caller.session.id),eq(session.userId,caller.user.id))).limit(1);
+  const [binding]=await tx.select().from(restaurantSession).where(and(eq(restaurantSession.sessionId,caller.session.id),eq(restaurantSession.userId,caller.user.id))).limit(1);
+  const [membership]=await tx.select().from(tenantMembership).where(and(eq(tenantMembership.userId,caller.user.id),eq(tenantMembership.tenantId,record.tenantId),eq(tenantMembership.status,"active"))).limit(1);
+  if(!latest?.rotationRequired||latest.temporaryExpiresAt<=new Date()||latest.initialUsername!==record.initialUsername||latest.tenantId!==record.tenantId||
+     !liveSession||liveSession.expiresAt<=new Date()||binding?.tenantId!==latest.tenantId||!membership)return "unavailable" as const;
+  const [credential]=await tx.select().from(account).where(and(eq(account.userId,caller.user.id),eq(account.providerId,"credential"))).limit(1);
+  if(!credential?.password||!await verifyPassword({hash:credential.password,password:currentPassword}))return "invalid" as const;
+  const password=await hashPassword(newPassword);
+  await tx.update(account).set({password,updatedAt:new Date()}).where(eq(account.id,credential.id));
+  await tx.update(user).set({username:nextUsername,updatedAt:new Date()}).where(eq(user.id,caller.user.id));
+  await tx.update(provisionedAccount).set({rotationRequired:false,rotatedAt:new Date()}).where(eq(provisionedAccount.userId,caller.user.id));
+  await tx.delete(session).where(eq(session.userId,caller.user.id));
+  await tx.insert(auditEvent).values({id:randomUUID(),userId:caller.user.id,tenantId:record.tenantId,
+   action:"account.first_credential_rotation",details:{method:"in_person_one_time_provisioning"}});
+  return "changed" as const;
+ });
+ if(changed!=="changed"){failure(res,changed==="invalid"?401:403,changed==="invalid"?"INVALID_PASSWORD":"ACTIVATION_UNAVAILABLE","Activation failed. Check your credentials and sign in again.");return;}
  // Rotation invalidates the original session. Require a fresh login and tenant bind.
  secureReply(res,{activated:true,reauthenticate:true});
 }));
@@ -295,11 +298,16 @@ restaurantAccessRouter.post("/activate",endpoint(async(req,res)=>{
  * newly provisioned accounts MUST bind and rotate before accessing any business
  * API. Attach this middleware BEFORE all business route mounts. */
 export async function enforceRestaurantSession(req:Request,res:Response,next:NextFunction){
- if(req.path==="/context"||req.path==="/restaurant-access/bind"||
-  req.path==="/restaurant-access/activate"||req.path.startsWith("/health")){next();return;}
+ if(req.path==="/health"||req.path==="/health/ready"){next();return;}
  try{
   const caller=await identity(req);
   if(!caller){next();return;}
+  const [customer]=await db.select().from(customerIdentity).where(eq(customerIdentity.userId,caller.user.id)).limit(1);
+  if(customer){
+   if(req.path.startsWith("/guest/")&&!req.path.startsWith("/guest/staff/")){next();return;}
+   failure(res,403,"CUSTOMER_ACCESS_DENIED","Use the customer workspace.");return;
+  }
+  if(req.path==="/context"||req.path==="/restaurant-access/bind"||req.path==="/restaurant-access/activate"){next();return;}
   const [issued]=await db.select().from(provisionedAccount)
    .where(eq(provisionedAccount.userId,caller.user.id)).limit(1);
   // Preserve historical disposable CI fixtures; in any real deployment,

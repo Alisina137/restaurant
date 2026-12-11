@@ -52,7 +52,7 @@ export type MobileAuthKey=keyof typeof copy.en;
 export function ma(locale:Locale,key:MobileAuthKey):string{return copy[locale][key];}
 /** Reset and verification email callbacks must open a trusted publicly reachable web app. */
 export function webCallback(path:"/reset-password"|"/login"):string|null{
- const provided=process.env.EXPO_PUBLIC_WEB_URL?.trim();
+ const provided=process.env.EXPO_PUBLIC_WEB_URL?.trim()||(API_URL==="https://dineflow-api-npd2.onrender.com"?"https://dineflow-web.onrender.com":undefined);
  try{
   const base=provided?new URL(provided):new URL(API_URL);
   if(!provided){

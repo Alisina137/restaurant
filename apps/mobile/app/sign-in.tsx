@@ -102,6 +102,7 @@ export default function SignIn() {
           {busy ? <ActivityIndicator color="white" /> : <Text style={styles.buttonText}>{t(locale, "signIn")}</Text>}
         </Pressable>
         <Text style={styles.tip}>{t(locale, "support")}</Text>
+        <Pressable accessibilityRole="button" onPress={()=>router.replace("/customer-account")} style={styles.forgotLink}><Text style={styles.forgotText}>{locale==="en"?"Customer account":locale==="fa-AF"?"حساب مشتری":"د پېرودونکي حساب"}</Text></Pressable>
       </View>
     </ScrollView>
   </KeyboardAvoidingView>;

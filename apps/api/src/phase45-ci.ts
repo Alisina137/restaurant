@@ -105,6 +105,13 @@ async function main(){
  assert.equal((await req("/api/restaurant-access/bind","POST",{restaurant:"demo-restaurant"},waiter)).status,403);
  await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},waiter),200);
  assert.equal((await req("/api/tenant/staff","GET",undefined,waiter)).status,428);
+ const [waiterBefore]=await db.select().from(user).where(eq(user.username,restaurantLoginUsername(slug,created.employee.username))).limit(1);
+ assert.ok(waiterBefore);
+ const expiredAt=new Date(Date.now()-1000);
+ await db.update(provisionedAccount).set({temporaryExpiresAt:expiredAt}).where(eq(provisionedAccount.userId,waiterBefore.id));
+ assert.equal((await req("/api/restaurant-access/bind","POST",{restaurant:slug},waiter)).status,403,"Expired temporary credentials cannot bind");
+ assert.equal((await req("/api/restaurant-access/activate","POST",{username:"waiter_work",currentPassword:created.employee.temporaryPassword,newPassword:"P45secureWaiterNew123456!"},waiter)).status,403,"Expired temporary credentials cannot activate");
+ await db.update(provisionedAccount).set({temporaryExpiresAt:new Date(Date.now()+3600000)}).where(eq(provisionedAccount.userId,waiterBefore.id));
  const activation=await asJson<{activated:boolean}>(await req("/api/restaurant-access/activate","POST",{
    username:"waiter_work",currentPassword:created.employee.temporaryPassword,
    newPassword:"P45secureWaiterNew123456!"},waiter),200);

@@ -140,6 +140,7 @@ jobs:
       - run: pnpm --filter @dineflow/api test:integration
       - run: pnpm --filter @dineflow/api exec tsx src/phase2-ci.ts
       - run: pnpm --filter @dineflow/api exec tsx src/phase45-ci.ts
+      - run: pnpm --filter @dineflow/api exec tsx src/phase46-ci.ts
       - run: pnpm --filter @dineflow/api exec tsx src/phase3-ci.ts
       - run: pnpm --filter @dineflow/api exec tsx src/phase4-ci.ts
       - run: pnpm --filter @dineflow/api exec tsx src/phase5-ci.ts
