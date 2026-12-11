@@ -141,6 +141,13 @@
       "when": 1796960000000,
       "tag": "0019_customer_identities",
       "breakpoints": false
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796961000000,
+      "tag": "0020_restaurant_directory",
+      "breakpoints": false
     }
   ]
 }
