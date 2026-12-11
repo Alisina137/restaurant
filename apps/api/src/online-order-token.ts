@@ -10,7 +10,7 @@ export function verifyOrderToken(token:unknown,customer:string,slug:string):Clai
  if(typeof token!=="string"||token.length>1500)fail(400,"INVALID_REVIEW","Review your cart first.");
  const parts=token.split(".");if(parts.length!==2||!parts[0]||!parts[1])fail(400,"INVALID_REVIEW","Review your cart first.");
  const [data,sig]=parts as [string,string];const expected=signature(data);
- if(sig.length!==expected.length||!timingSafeEqual(Buffer.from(sig),Buffer.from(expected)))fail(400,"INVALID_REVIEW","Review your cart first.");
+ if(!/^[A-Za-z0-9_-]{43}$/.test(sig)||sig.length!==expected.length||!timingSafeEqual(Buffer.from(sig),Buffer.from(expected)))fail(400,"INVALID_REVIEW","Review your cart first.");
  let claim:Claim;try{claim=JSON.parse(Buffer.from(data,"base64url").toString("utf8"));}catch{return fail(400,"INVALID_REVIEW","Review your cart first.");}
  if(!claim||typeof claim.key!=="string"||typeof claim.hash!=="string"||!Number.isSafeInteger(claim.subtotal)||!Number.isSafeInteger(claim.exp))fail(400,"INVALID_REVIEW","Review your cart first.");
  if(claim.customer!==customer||claim.slug!==slug)fail(403,"REVIEW_ACCOUNT_MISMATCH","Sign in to the account that reviewed this cart.");
