@@ -1,0 +1,40 @@
+"use client";
+import {useEffect,useRef,useState} from "react";
+import Link from "next/link";
+import {addCartEntry,cartCopy,cartKey,makeCartEntry,menuName,menuPrice,readCart,selectCartOption,type CustomerCartEntry,type CustomerCartQuote,type Locale,type PublicMenuItem} from "@dineflow/shared";
+import {api,ApiError} from "@/lib/context";
+
+export function useCustomerCart(slug:string){
+ const key="dineflow.cart.v1."+slug;
+ const [entries,setEntries]=useState<CustomerCartEntry[]>([]),[ready,setReady]=useState(false),[storageError,setStorageError]=useState(false);
+ useEffect(()=>{setReady(false);try{setEntries(readCart(localStorage.getItem(key)));setStorageError(false);}catch{setEntries([]);setStorageError(true);}setReady(true);},[key]);
+ function change(next:CustomerCartEntry[]){setEntries(next);try{localStorage.setItem(key,JSON.stringify(next));setStorageError(false);}catch{setStorageError(true);}}
+ return {entries,ready,storageError,change};
+}
+export function DishCartForm({item,locale,entries,onChange,onCart}:{item:PublicMenuItem;locale:Locale;entries:CustomerCartEntry[];onChange:(next:CustomerCartEntry[])=>void;onCart:()=>void}){
+ const c=cartCopy(locale),[selected,setSelected]=useState<Record<string,string[]>>({}),[quantity,setQuantity]=useState(1),[note,setNote]=useState(""),[error,setError]=useState(false);
+ const entry=makeCartEntry(item,selected,quantity,note);
+ function add(){if(!entry)return;const next=addCartEntry(entries,entry);if(!next){setError(true);return;}onChange(next);onCart();}
+ return <div className="customer-cart-form">{item.groups.map(g=><fieldset key={g.id}><legend>{menuName(g,locale)} ({g.minSelections}–{g.maxSelections})</legend>{g.options.map(o=><label key={o.id} className="cart-choice"><input type="checkbox" checked={(selected[g.id]??[]).includes(o.id)} onChange={()=>setSelected(s=>selectCartOption(s,g,o.id))}/><span>{menuName(o,locale)} · <bdi>{menuPrice(o.deltaMinor,locale)}</bdi></span></label>)}</fieldset>)}
+ <label>{c.quantity}<input type="number" min={1} max={99} value={quantity} onChange={e=>setQuantity(Number(e.target.value))}/></label><label>{c.note}<textarea maxLength={250} value={note} onChange={e=>setNote(e.target.value)}/></label>
+ {error&&<p role="alert">{c.limit}</p>}
+ <button disabled={!entry} onClick={add}>{c.add}{entry?" · "+menuPrice(entry.unitMinor*quantity,locale):""}</button>{!entry&&!item.soldOut&&<small>{c.required}</small>}</div>;
+}
+export function CustomerCartPanel({slug,locale,entries,onChange,onBack,storageError}:{slug:string;locale:Locale;entries:CustomerCartEntry[];onChange:(next:CustomerCartEntry[])=>void;onBack:()=>void;storageError:boolean}){
+ const c=cartCopy(locale),[quote,setQuote]=useState<CustomerCartQuote|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[login,setLogin]=useState(false);
+ const seq=useRef(0);
+ const fingerprint=JSON.stringify(entries);
+ useEffect(()=>{seq.current++;setQuote(null);setError("");setLogin(false);setBusy(false);return()=>{seq.current++;};},[slug,fingerprint]);
+ async function check(review:boolean){if(!entries.length||busy)return;const n=++seq.current;setBusy(true);setError("");setLogin(false);setQuote(null);
+  try{const r=await api("/api/public/restaurants/"+encodeURIComponent(slug)+"/menu/cart/"+(review?"review":"quote"),{method:"POST",body:JSON.stringify({lines:entries.map(e=>e.line)})});const v=await r.json() as CustomerCartQuote;if(seq.current===n)setQuote(v);}
+  catch(e){if(seq.current===n){if(e instanceof ApiError&&(e.status===401||e.status===403)){setLogin(true);setError(c.signIn);}else setError(e instanceof ApiError&&[400,404,409].includes(e.status)?c.stale:c.error);}}
+  finally{if(seq.current===n)setBusy(false);}
+ }
+ const total=entries.reduce((n,e)=>n+e.unitMinor*e.line.quantity,0);
+ return <section className="directory-detail customer-cart"><button onClick={onBack}>{c.back}</button><h2>{c.cart}</h2>{storageError&&<p role="alert">{c.storage}</p>}{!entries.length?<p>{c.empty}</p>:<>
+ {entries.map((e,i)=><article key={cartKey(e)+i} className="cart-line"><div><h3>{menuName(e.name,locale)}</h3>{e.optionNames.map((o,j)=><small key={j}>{menuName(o,locale)} · </small>)}{e.line.note&&<p>{e.line.note}</p>}<p><bdi>{menuPrice((quote?.lines[i]?.lineTotalMinor??e.unitMinor*e.line.quantity),locale)}</bdi></p></div><div className="cart-actions"><label>{c.quantity}<input aria-label={c.quantity} type="number" min={1} max={99} value={e.line.quantity} onChange={ev=>{const quantity=Number(ev.target.value);if(Number.isInteger(quantity)&&quantity>=1&&quantity<=99)onChange(entries.map((x,j)=>j===i?{...x,line:{...x.line,quantity}}:x));}}/></label><button onClick={()=>onChange(entries.filter((_,j)=>j!==i))}>{c.remove}</button></div></article>)}
+ <p><strong>{quote?c.total:c.subtotal}: <bdi>{menuPrice(quote?.subtotalMinor??total,locale)}</bdi></strong></p>
+ {quote&&<p role="status">{c.verified} · {new Date(quote.checkedAt).toLocaleTimeString()}</p>}{error&&<p role="alert">{error}</p>}{login&&<p><Link href="/customer">{c.account}</Link></p>}
+ <div className="cart-actions"><button disabled={busy} onClick={()=>void check(false)}>{busy?c.busy:c.quote}</button><button disabled={busy} onClick={()=>void check(true)}>{c.review}</button><button disabled={busy} onClick={()=>onChange([])}>{c.clear}</button></div>
+ </>}<p>{c.pending}</p></section>;
+}
