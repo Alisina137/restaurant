@@ -169,6 +169,13 @@
       "when": 1796964000000,
       "tag": "0023_table_reservations",
       "breakpoints": false
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796965000000,
+      "tag": "0024_restaurant_reputation",
+      "breakpoints": false
     }
   ]
 }

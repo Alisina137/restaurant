@@ -1,4 +1,4 @@
-import { bigint, bigserial, boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import {isNull,sql} from "drizzle-orm";
 
 export const user = pgTable("user", {
@@ -799,3 +799,13 @@ export const tableReservation=pgTable("table_reservations",{
 export const reservationEvent=pgTable("reservation_events",{
  id:text("id").primaryKey(),reservationId:text("reservation_id").notNull().references(()=>tableReservation.id),actorId:text("actor_id").notNull().references(()=>user.id),status:text("status").notNull(),createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
 },t=>[index("reservation_events_reservation_idx").on(t.reservationId,t.createdAt)]);
+
+export const restaurantReview=pgTable("restaurant_reviews",{
+ id:text("id").primaryKey(),tenantId:text("tenant_id").notNull().references(()=>tenant.id),customerId:text("customer_id").notNull().references(()=>customerIdentity.userId),rating:integer("rating").notNull(),comment:text("comment").notNull(),status:text("status").$type<"published"|"hidden"|"withdrawn">().notNull().default("published"),version:integer("version").notNull().default(1),createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),updatedAt:timestamp("updated_at",{withTimezone:true}).notNull().defaultNow()
+},t=>[uniqueIndex("restaurant_reviews_tenant_id_customer_id_key").on(t.tenantId,t.customerId),index("restaurant_reviews_public_idx").on(t.tenantId,t.status,t.updatedAt,t.id)]);
+export const restaurantFavorite=pgTable("restaurant_favorites",{
+ customerId:text("customer_id").notNull().references(()=>customerIdentity.userId),tenantId:text("tenant_id").notNull().references(()=>tenant.id),createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
+},t=>[primaryKey({columns:[t.customerId,t.tenantId]}),index("restaurant_favorites_customer_idx").on(t.customerId,t.createdAt,t.tenantId)]);
+export const restaurantReviewReport=pgTable("restaurant_review_reports",{
+ id:text("id").primaryKey(),reviewId:text("review_id").notNull().references(()=>restaurantReview.id),reporterId:text("reporter_id").notNull().references(()=>customerIdentity.userId),reason:text("reason").notNull(),createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
+},t=>[uniqueIndex("restaurant_review_reports_review_id_reporter_id_key").on(t.reviewId,t.reporterId),index("restaurant_review_reports_review_idx").on(t.reviewId,t.createdAt)]);

@@ -4,7 +4,7 @@ import {randomUUID} from "node:crypto";
 import {hashPassword} from "better-auth/crypto";
 import {and,eq,count,inArray} from "drizzle-orm";
 import {db,pool} from "./db";
-import {tenant,location,user,account,customerIdentity,restaurantPublicProfile,menuCategory,menuItem,onlineOrder,onlineOrderEvent,orderRound,tableReservation,reservationEvent,diningTable,diningSection} from "./schema";
+import {tenant,location,user,account,customerIdentity,restaurantPublicProfile,menuCategory,menuItem,onlineOrder,onlineOrderEvent,orderRound,tableReservation,reservationEvent,diningTable,diningSection,restaurantReview,restaurantFavorite,restaurantReviewReport} from "./schema";
 import {legacyFixtureMode} from "./restaurant-provisioning-policy";
 import {emptyDirectoryProfile,type CustomerCartQuote,type OnlineOrder,type OnlineOrderPage,type OrderUpdates,orderTimeline} from "@dineflow/shared";
 if(!legacyFixtureMode())throw Error("Disposable CI database required");
@@ -96,6 +96,24 @@ async function main(){
   const staffInbox=await (await req(queue+"/updates","GET",undefined,owner)).json() as OrderUpdates;assert.ok(staffInbox.updates.some(e=>e.orderId===deliveryOrder.id));assert.ok(staffInbox.updates.every(e=>e.status==="submitted"));
   assert.equal((await req(queue+"/"+deliveryOrder.id+"/tracking","GET",undefined,owner)).status,200);
   console.info("PASS P52: committed tracking, private update feeds, role isolation and chronological lifecycle.");
+  const rep="/api/customer/reputation/restaurants/"+org.slug,publicReviews="/api/public/restaurants/"+org.slug+"/reviews";
+  const payload={rating:5,comment:"Verified CI review",version:0};
+  assert.equal((await req(rep+"/review","PUT",payload,b.cookie)).status,403);
+  assert.equal((await req(rep+"/review","PUT",payload,waiter)).status,403);
+  assert.equal((await req(rep+"/review","PUT",{...payload,rating:6},a.cookie)).status,400);
+  const rated=await req(rep+"/review","PUT",payload,a.cookie);assert.equal(rated.status,200,await rated.clone().text());const rating=await rated.json() as {id:string;version:number};
+  assert.equal((await req(rep+"/review","PUT",payload,a.cookie)).status,200);
+  const summary=await (await req(publicReviews)).json();assert.equal(summary.count,1);assert.equal(summary.average,5);assert.deepEqual(Object.keys(summary.reviews[0]).sort(),["comment","id","rating","updatedAt"]);
+  assert.equal((await req(rep+"/favorite","PUT",{favorite:true},a.cookie)).status,200);assert.equal((await req(rep+"/favorite","PUT",{favorite:true},a.cookie)).status,200);
+  const favorites=await (await req("/api/customer/reputation/favorites","GET",undefined,a.cookie)).json();assert.equal(favorites.favorites.length,1);
+  const others=await (await req("/api/customer/reputation/favorites","GET",undefined,b.cookie)).json();assert.equal(others.favorites.length,0);
+  assert.equal((await req("/api/customer/reputation/reviews/"+rating.id+"/report","POST",{reason:"CI report"},b.cookie)).status,200);
+  assert.equal((await req("/api/platform/reviews","GET",undefined,owner)).status,403);
+  assert.equal((await req(rep+"/withdraw","POST",{version:rating.version},b.cookie)).status,409);
+  assert.equal((await req(rep+"/withdraw","POST",{version:rating.version},a.cookie)).status,200);
+  assert.equal((await (await req(publicReviews)).json()).count,0);
+  assert.equal((await req(rep+"/favorite","PUT",{favorite:false},a.cookie)).status,200);
+  console.info("PASS P54: verified reviews, validation, replay, private favorites, reports and withdrawal.");
   const feeQuote=await review(delivery);assert.equal((await req(queue+"/fulfillment-settings","PUT",{...settings,fulfillmentVersion:2,deliveryFeeMinor:6000},owner)).status,200);
   assert.equal((await req(submit,"POST",{token:feeQuote.orderToken,lines,fulfillment:delivery},a.cookie)).status,409);
   const second=await review();assert.ok(second.orderToken);
@@ -109,6 +127,10 @@ async function main(){
   console.info("PASS P50: opt-in, signed review, exact prices, idempotent concurrent submission, history, roles, decisions, cancellation, audit and table-order isolation.");
  }finally{
   await db.transaction(async tx=>{
+   const reviewRows=await tx.select({id:restaurantReview.id}).from(restaurantReview).where(inArray(restaurantReview.customerId,[a.id,b.id]));
+   if(reviewRows.length)await tx.delete(restaurantReviewReport).where(inArray(restaurantReviewReport.reviewId,reviewRows.map(x=>x.id)));
+   await tx.delete(restaurantReview).where(inArray(restaurantReview.customerId,[a.id,b.id]));
+   await tx.delete(restaurantFavorite).where(inArray(restaurantFavorite.customerId,[a.id,b.id]));
    const reservations=await tx.select({id:tableReservation.id}).from(tableReservation).where(inArray(tableReservation.customerId,[a.id,b.id]));
    if(reservations.length)await tx.delete(reservationEvent).where(inArray(reservationEvent.reservationId,reservations.map(x=>x.id)));
    await tx.delete(tableReservation).where(inArray(tableReservation.customerId,[a.id,b.id]));

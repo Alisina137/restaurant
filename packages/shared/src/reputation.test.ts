@@ -1,0 +1,2 @@
+import test from "node:test";import assert from "node:assert/strict";import {validReview,ratingText,reputationCopy} from "./reputation";
+test("ratings and multilingual labels",()=>{assert.ok(validReview(5,""));assert.ok(validReview(1,"Great"));for(const n of [0,6,3.5,NaN])assert.equal(validReview(n,""),false);assert.equal(validReview(3,"x".repeat(1001)),false);for(const l of ["en","fa-AF","ps-AF"] as const){assert.ok(Object.values(reputationCopy(l)).every(Boolean));assert.equal(ratingText(null,0,l),reputationCopy(l).unrated);assert.ok(ratingText(4,2,l).includes("/ 5"));}});
