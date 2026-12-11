@@ -12,6 +12,12 @@ import {join} from "node:path";
  */
 export const webRoutes=[
  ["web_login","/login",200],
+ ["customer_explore","/restaurants",200],
+ ["customer_account","/customer",200],
+ ["customer_orders","/customer/orders",200],
+ ["customer_reservations","/customer/reservations",200],
+ ["customer_favorites","/customer/favorites",200],
+ ["customer_restaurant","/restaurants/ci-restaurant",200],
  ["owner_overview","/app/overview",200],
  ["owner_pilot","/app/pilot",200],
  ["owner_reports","/app/reports",200],
@@ -37,6 +43,10 @@ export const anonymousApi=[
  ["api_live","/api/health",200,"ok"],
  ["api_ready","/api/health/ready",200,"ready"],
  ["context_requires_session","/api/context",401],
+ ["customer_me_private","/api/customer/me",401],
+ ["customer_orders_private","/api/customer/orders",401],
+ ["customer_reservations_private","/api/customer/reservations",401],
+ ["customer_favorites_private","/api/customer/reputation/favorites",401],
  ["owner_reports_private","/api/reports/dashboard?period=7",401],
  ["private_cashier_shift","/api/finance/shifts/current",401],
  ["private_cashier_reconciliation","/api/finance/shifts/unknown/reconciliation",401],

@@ -1,9 +1,9 @@
 "use client";
 
-import {type FormEvent,useRef,useState} from "react";
+import {type FormEvent,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,CheckCircle2,Mail,ShieldCheck,UtensilsCrossed} from "lucide-react";
-import {direction,t} from "@dineflow/shared";
+import {direction,t,webRecoveryDestination} from "@dineflow/shared";
 import {authClient} from "@/lib/auth-client";
 import {au} from "@/lib/auth-ux-copy";
 import {AuthLanguage,useAuthLocale} from "@/components/ui/auth-ui";
@@ -13,7 +13,8 @@ export default function ForgotPasswordPage(){
   const {locale,setLocale}=useAuthLocale();
   const [email,setEmail]=useState(""),[busy,setBusy]=useState(false);
   const [done,setDone]=useState(false),[error,setError]=useState("");
-  const submitting=useRef(false);
+  const submitting=useRef(false),[audience,setAudience]=useState("");
+  useEffect(()=>{setAudience(new URLSearchParams(window.location.search).get("audience")==="customer"?"customer":"");},[]);
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     if(submitting.current)return;
@@ -21,7 +22,7 @@ export default function ForgotPasswordPage(){
     try{
       const result=await authClient.requestPasswordReset({
         email:email.trim().toLowerCase(),
-        redirectTo:window.location.origin+"/reset-password"
+        redirectTo:window.location.origin+"/reset-password"+(audience==="customer"?"?audience=customer":"")
       });
       // Never disclose whether an address exists in the database.
       if(result.error)throw new Error("REQUEST_FAILED");
@@ -58,7 +59,7 @@ export default function ForgotPasswordPage(){
             {busy?au(locale,"loading"):au(locale,"sendReset")}
           </button>
         </form>}
-        <Link className="p18-back-link" href="/login"><ArrowLeft size={18}/>{au(locale,"backLogin")}</Link>
+        <Link className="p18-back-link" href={webRecoveryDestination(audience)}><ArrowLeft size={18}/>{au(locale,"backLogin")}</Link>
       </div>
     </section>
   </main>;

@@ -1,15 +1,14 @@
 "use client";
 import {useEffect,useState} from "react";
-import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {CUISINES,PROVINCES,directoryCopy,cuisineLabel,restaurantDescription,direction,type Cuisine,type DirectoryRestaurant,type DirectoryResult} from "@dineflow/shared";
-import {AuthLanguage,useAuthLocale} from "@/components/ui/auth-ui";
+import {useAuthLocale} from "@/components/ui/auth-ui";
 import {api} from "@/lib/context";
-import {ratingText,reputationCopy} from "@dineflow/shared";
+import {ratingText} from "@dineflow/shared";
 import "./directory.css";
 export default function Directory(){
  const router=useRouter();
- const {locale,setLocale}=useAuthLocale(),c=directoryCopy(locale);
+ const {locale}=useAuthLocale(),c=directoryCopy(locale);
  const [q,setQ]=useState(""),[province,setProvince]=useState(""),[city,setCity]=useState(""),[cuisine,setCuisine]=useState(""),[sort,setSort]=useState("recommended"),[open,setOpen]=useState(false);
  const [rows,setRows]=useState<DirectoryRestaurant[]>([]),[next,setNext]=useState<number|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState(false),[retry,setRetry]=useState(0);
  const [detail,setDetail]=useState<DirectoryRestaurant|null>(null),[offset,setOffset]=useState(0);
@@ -23,7 +22,7 @@ export default function Directory(){
  const image=(url:string|null,cls:string)=><>{url&&<img className={cls} src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display="none";}}/>}</>;
  const state=(r:DirectoryRestaurant)=>r.openNow===null?c.unknown:r.openNow?c.open:c.closed;
  return <main className="directory" dir={direction(locale)}>
- <header className="directory-header"><strong>DineFlow</strong><nav><Link href="/customer">{c.account}</Link><Link href="/customer/favorites">{reputationCopy(locale).favorites}</Link><Link href="/login">{c.staff}</Link><AuthLanguage locale={locale} onChange={setLocale}/></nav></header>
+ 
  <h1>{c.title}</h1>
  <section className="directory-filters" aria-label={c.search}>
  <label>{c.search}<input value={q} maxLength={100} onChange={e=>change(()=>setQ(e.target.value))}/></label>

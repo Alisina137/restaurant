@@ -3,7 +3,7 @@
 import {type FormEvent,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {CheckCircle2,KeyRound,ShieldCheck,UtensilsCrossed} from "lucide-react";
-import {direction} from "@dineflow/shared";
+import {direction,webRecoveryDestination} from "@dineflow/shared";
 import {authClient} from "@/lib/auth-client";
 import {au,validPassword} from "@/lib/auth-ux-copy";
 import {AuthLanguage,PasswordField,useAuthLocale} from "@/components/ui/auth-ui";
@@ -14,10 +14,11 @@ export default function ResetPasswordPage(){
   const [token,setToken]=useState<string|null|undefined>(undefined);
   const [password,setPassword]=useState(""),[confirmPassword,setConfirmPassword]=useState("");
   const [busy,setBusy]=useState(false),[done,setDone]=useState(false),[error,setError]=useState("");
-  const submitting=useRef(false);
+  const submitting=useRef(false),[audience,setAudience]=useState("");
   useEffect(()=>{
     const url=new URL(window.location.href);
     const next=url.searchParams.get("token");
+    setAudience(url.searchParams.get("audience")==="customer"?"customer":"");
     const invalid=url.searchParams.has("error")||!next||next.length<12||next.length>2048;
     setToken(invalid?null:next);
     // Remove one-time credential from address bar and browser history immediately.
@@ -50,10 +51,10 @@ export default function ResetPasswordPage(){
         {token===undefined?<p className="muted" role="status">{au(locale,"loading")}</p>:
          done?<div className="content-stack">
           <InlineFeedback tone="success" message={au(locale,"resetSuccess")}/>
-          <Link className="button button-primary button-wide" href="/login">{au(locale,"backLogin")}</Link>
+          <Link className="button button-primary button-wide" href={webRecoveryDestination(audience)}>{au(locale,"backLogin")}</Link>
          </div>:!token?<div className="content-stack">
           <InlineFeedback message={au(locale,"resetInvalid")}/>
-          <Link className="button button-primary button-wide" href="/forgot-password">{au(locale,"sendReset")}</Link>
+          <Link className="button button-primary button-wide" href={audience==="customer"?"/forgot-password?audience=customer":"/forgot-password"}>{au(locale,"sendReset")}</Link>
          </div>:<form onSubmit={submit}>
           <p className="muted">{au(locale,"passwordGuide")}</p>
           <PasswordField id="new-password" label={au(locale,"newPassword")} value={password}
@@ -67,7 +68,7 @@ export default function ResetPasswordPage(){
             {busy?au(locale,"loading"):au(locale,"resetAction")}
           </button>
         </form>}
-        <Link className="p18-back-link" href="/login">{au(locale,"backLogin")}</Link>
+        <Link className="p18-back-link" href={webRecoveryDestination(audience)}>{au(locale,"backLogin")}</Link>
       </div>
     </section>
   </main>;

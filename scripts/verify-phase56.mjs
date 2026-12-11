@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";import {readFileSync} from "node:fs";
+const read=p=>readFileSync(p,"utf8"),shell=read("apps/web/src/components/customer-workspace.tsx"),css=read("apps/web/src/app/customer/workspace.css"),account=read("apps/web/src/app/customer/page.tsx");
+for(const base of ["customer","restaurants"])assert.ok(read("apps/web/src/app/"+base+"/layout.tsx").includes("<CustomerWorkspace>"));
+for(const tab of ["orders","reservations","favorites"])assert.ok(read("apps/web/src/app/customer/"+tab+"/page.tsx").includes("<CustomerWebGate"));
+for(const marker of ["customerWebPaths","aria-current","usePathname","AuthLocaleProvider","/api/customer/me","AbortController","visibilitychange","pagehide","result.id!==id","result.path!==path","key={person.user.id}"])assert.ok(shell.includes(marker),marker);
+assert.ok(css.includes("@media(max-width:650px)")&&css.includes("env(safe-area-inset-bottom)")&&css.includes("position:fixed"));
+assert.ok(account.includes("customerWebReturn(")&&account.includes('audience=customer')&&account.includes('onlineOrderCopy(locale).mine'));
+assert.ok(read("apps/web/src/app/restaurants/[slug]/page.tsx").includes('tab==="reservations"'));
+assert.ok(read("apps/web/src/app/reset-password/page.tsx").includes("webRecoveryDestination(audience)"));
+assert.ok(read("scripts/phase43-release-smoke.mjs").includes('"/api/customer/reputation/favorites",401'));
+assert.ok(read(".github/workflows/verify.yml").includes("pnpm phase56:verify"));
+console.info("PASS P56: customer web navigation, responsive workspace, scoped identity gate, safe continuation, recovery, private endpoint smoke checks.");

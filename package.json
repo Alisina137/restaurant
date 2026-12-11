@@ -55,7 +55,8 @@
     "phase44:verify": "node --test scripts/phase44-release-packet.test.mjs && node scripts/verify-phase44.mjs",
     "release44:packet": "node scripts/phase44-release-packet.mjs",
     "phase45:verify": "node scripts/verify-phase45.mjs",
-    "phase55:verify": "node scripts/verify-phase55.mjs"
+    "phase55:verify": "node scripts/verify-phase55.mjs",
+    "phase56:verify": "node scripts/verify-phase56.mjs"
   },
   "devDependencies": {
     "cross-env": "^7.0.3"

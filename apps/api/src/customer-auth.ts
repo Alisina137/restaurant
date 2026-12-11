@@ -35,6 +35,7 @@ customerAuthRouter.post("/register",createIpRateLimiter(5,60000),async(req,res)=
  }
 });
 customerAuthRouter.get("/me",async(req,res)=>{
+ res.setHeader("Cache-Control","no-store");
  try{
   const identity=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
   if(!identity){res.status(401).json({code:"UNAUTHENTICATED"});return;}

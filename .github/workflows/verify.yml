@@ -80,6 +80,7 @@ jobs:
       - run: pnpm phase44:verify
       - run: pnpm phase45:verify
       - run: pnpm phase55:verify
+      - run: pnpm phase56:verify
       - run: pnpm dev:interfaces:verify
       - run: pnpm ops:preflight:verify
       - run: pnpm typecheck
