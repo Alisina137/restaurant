@@ -37,6 +37,7 @@ export function getWorkspaceNavigation(area: WebArea, locale: Locale): Workspace
     ]},
     {id:"operations",label:L(locale,"Operations","عملیات","چارې"),icon:ClipboardList,items:[
       {href:"/app/tables/board",label:f4(locale,"tables"),icon:Armchair},
+      {href:"/app/reservations",label:L(locale,"Reservations","رزرو میز","د مېز ریزرف"),icon:Clock3},
       {href:"/app/tables/manage",label:L(locale,"Manage tables","مدیریت میزها","د مېزونو اداره"),icon:Building2},
       {href:"/app/tables/qr",label:L(locale,"Table QR codes","کدهای QR میز","د مېز QR کوډونه"),icon:QrCode},
       {href:"/app/orders/live",label:ow(locale,"orders"),icon:ClipboardList},

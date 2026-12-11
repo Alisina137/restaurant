@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {ActivityIndicator,FlatList,Image,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from "react-native";
 import {router,useLocalSearchParams} from "expo-router";
-import {directoryCopy,publicMenuCopy,cartCopy,onlineOrderCopy,menuName,menuPrice,restaurantDescription,cuisineLabel,direction,type DirectoryRestaurant,type PublicMenu,type PublicMenuItem} from "@dineflow/shared";
+import {directoryCopy,publicMenuCopy,cartCopy,onlineOrderCopy,reservationCopy,menuName,menuPrice,restaurantDescription,cuisineLabel,direction,type DirectoryRestaurant,type PublicMenu,type PublicMenuItem} from "@dineflow/shared";
 import {floorRequest} from "../src/floor-api";
 import {API_URL} from "../src/auth-client";
 import {useLocale} from "../src/locale";
@@ -31,7 +31,7 @@ function RestaurantMenuView({slug}:{slug:string}){
  const text=(value:string,large=false)=><Text style={[large?styles.title:styles.text,{textAlign:rtl?"right":"left"}]}>{value}</Text>;
  const top=<View style={{gap:12}}><View style={[styles.row,{flexDirection:rtl?"row-reverse":"row"}]}>{btn(c.back,()=>router.replace("/restaurants"),false)}{btn(c.account,()=>router.push("/customer-account"),false)}</View>{cart.ready&&btn(cc.cart+" ("+cart.entries.reduce((n,e)=>n+e.line.quantity,0)+")",()=>setCartOpen(true))}<View style={styles.row}>{(["fa-AF","ps-AF","en"] as const).map(l=><Pressable key={l} onPress={()=>changeLocale(l)}><Text style={styles.link}>{l==="fa-AF"?"دری":l==="ps-AF"?"پښتو":"English"}</Text></Pressable>)}</View>
  {restaurant&&<View style={styles.card}>{restaurant.coverUrl&&<Image source={{uri:restaurant.coverUrl}} style={styles.cover}/>}<View style={styles.body}>{restaurant.logoUrl&&<Image source={{uri:restaurant.logoUrl}} style={{width:52,height:52,borderRadius:12}}/>}{text(restaurant.name,true)}{text(restaurant.province+" · "+restaurant.city+" · "+cuisineLabel(locale,restaurant.cuisine))}{text(restaurant.openNow===null?c.unknown:restaurant.openNow?c.open:c.closed)}</View></View>}
- {restaurant&&<View style={[styles.row,{flexDirection:rtl?"row-reverse":"row"}]}>{btn(m.menu,()=>setTab("menu"),tab==="menu")}{btn(m.about,()=>setTab("about"),tab==="about")}</View>}</View>;
+ {restaurant&&btn(reservationCopy(locale).book,()=>router.push({pathname:"/customer-reservations",params:{slug}}))}{restaurant&&<View style={[styles.row,{flexDirection:rtl?"row-reverse":"row"}]}>{btn(m.menu,()=>setTab("menu"),tab==="menu")}{btn(m.about,()=>setTab("about"),tab==="about")}</View>}</View>;
  if(cartOpen&&cart.ready)return <CustomerCartPanel slug={slug} locale={locale} entries={cart.entries} onChange={cart.change} storageError={cart.storageError} onBack={()=>setCartOpen(false)}/>;
  if(profileError||!restaurant)return <ScrollView contentContainerStyle={styles.content}>{top}{profileError?<>{text(m.notFound)}{btn(m.retry,refresh)}</>:<ActivityIndicator color={theme.brand}/>}</ScrollView>;
  if(tab==="about")return <ScrollView contentContainerStyle={styles.content}>{top}{text(restaurantDescription(restaurant,locale))}{text(c.address,true)}{text(restaurant.address)}{text(c.hours,true)}{restaurant.hours.length?restaurant.hours.slice().sort((a,b)=>a.day-b.day).map(h=><Text key={h.day} style={styles.text}>{c.days.split(",")[h.day]} {h.open} – {h.close}</Text>):text(c.unknown)}</ScrollView>;
