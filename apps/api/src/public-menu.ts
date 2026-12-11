@@ -3,6 +3,7 @@ import {and,asc,eq,inArray,isNull,sql,type SQL} from "drizzle-orm";
 import {db} from "./db";
 import {tenant,location,restaurantPublicProfile,menuCategory,menuItem,menuItemGroup,menuModifierGroup,menuModifierOption,menuImage} from "./schema";
 import {verifiedCustomer} from "./online-orders";
+import {parseFulfillment,calculateFulfillment,fulfillmentHash} from "./online-fulfillment";
 import {issueOrderToken} from "./online-order-token";
 import {bodyObject,fail,isRecord,route} from "./menu-helpers";
 import {parseOrder,priceLines} from "./order-core";
@@ -67,24 +68,32 @@ publicMenuRouter.post("/restaurants/:slug/menu/cart/:action",createIpRateLimiter
  if(action!=="quote"&&action!=="review")fail(404,"NOT_FOUND","Unknown cart action.");
  const customer=action==="review"?await verifiedCustomer(req):null;
  const body=bodyObject(req);
- if(Object.keys(body).some(k=>k!=="lines")||!Array.isArray(body.lines)||body.lines.length<1||body.lines.length>CART_LIMIT)fail(400,"INVALID_CART","Invalid cart.");
+ if(Object.keys(body).some(k=>k!=="lines"&&k!=="fulfillment")||!Array.isArray(body.lines)||body.lines.length<1||body.lines.length>CART_LIMIT)fail(400,"INVALID_CART","Invalid cart.");
  for(const line of body.lines){
   if(!isRecord(line)||Object.keys(line).some(k=>!["itemId","itemVersion","quantity","note","selections"].includes(k))||!Array.isArray(line.selections)||line.selections.some(g=>!isRecord(g)||Object.keys(g).some(k=>!["groupId","version","optionIds"].includes(k))))fail(400,"INVALID_CART","Only item identifiers, revisions, quantities, notes and selections are accepted.");
  }
+ const fulfillmentInput=body.fulfillment===undefined?null:parseFulfillment(body.fulfillment);
  const parsed=parseOrder({idempotencyKey:"read-only-quote",lines:body.lines});
  const s=await scope(req.params.slug);if(!s)fail(404,"NOT_FOUND","Restaurant unavailable.");
  const priced=await db.transaction(async tx=>{
   await tx.execute(sql`SET LOCAL statement_timeout = '8000ms'`);
   await tx.execute(sql`SELECT id FROM tenants WHERE id=${s.tenantId} FOR SHARE`);
   await tx.execute(sql`SELECT tenant_id FROM restaurant_public_profiles WHERE tenant_id=${s.tenantId} FOR SHARE`);
-  const [row]=await tx.select({id:tenant.id}).from(tenant).innerJoin(restaurantPublicProfile,eq(restaurantPublicProfile.tenantId,tenant.id)).where(and(eq(tenant.id,s.tenantId),inArray(tenant.status,["active","trial"]),eq(restaurantPublicProfile.published,true))).limit(1);
+  const [row]=await tx.select({setting:restaurantPublicProfile}).from(tenant).innerJoin(restaurantPublicProfile,eq(restaurantPublicProfile.tenantId,tenant.id)).where(and(eq(tenant.id,s.tenantId),inArray(tenant.status,["active","trial"]),eq(restaurantPublicProfile.published,true))).limit(1);
   if(!row)fail(404,"NOT_FOUND","Restaurant unavailable.");
   const result=await priceLines(tx,s,parsed.lines);
   if(result.lines.some(l=>l.unitPriceMinor<0||l.lineTotalMinor<0)||result.subtotal<0)fail(409,"PRICE_CHANGED","Invalid current menu price.");
-  return result;
+  const fulfillment=fulfillmentInput?calculateFulfillment(row.setting,fulfillmentInput,result.subtotal):undefined;
+  return {...result,fulfillment,setting:row.setting};
  });
  res.setHeader("Cache-Control","no-store");
- const [setting]=await db.select({enabled:restaurantPublicProfile.onlineOrdersEnabled}).from(restaurantPublicProfile).where(eq(restaurantPublicProfile.tenantId,s.tenantId)).limit(1);
- const enabled=setting?.enabled??false;
- res.json({currency:"AFN",subtotalMinor:priced.subtotal,lines:priced.lines,checkedAt:new Date().toISOString(),checkoutReviewed:action==="review",orderCreated:false,ordersEnabled:enabled,...(customer&&enabled&&typeof req.params.slug==="string"?{orderToken:issueOrderToken(customer,req.params.slug,parsed.hash,priced.subtotal)}:{})});
+ const enabled=priced.setting.onlineOrdersEnabled;
+ const claim=priced.fulfillment&&fulfillmentInput?{hash:fulfillmentHash(fulfillmentInput),version:priced.setting.fulfillmentVersion,fee:priced.fulfillment.feeMinor,total:priced.fulfillment.totalMinor}:undefined;
+ res.json({currency:"AFN",subtotalMinor:priced.subtotal,lines:priced.lines,checkedAt:new Date().toISOString(),checkoutReviewed:action==="review",orderCreated:false,ordersEnabled:enabled,fulfillment:priced.fulfillment,...(customer&&enabled&&claim&&typeof req.params.slug==="string"?{orderToken:issueOrderToken(customer,req.params.slug,parsed.hash,priced.subtotal,claim)}:{})});
+}));
+
+publicMenuRouter.get("/restaurants/:slug/menu/fulfillment",endpoint(async(req,res)=>{
+ const s=await scope(req.params.slug);if(!s){missing(res);return;}
+ const [p]=await db.select({enabled:restaurantPublicProfile.onlineOrdersEnabled,pickupEnabled:restaurantPublicProfile.pickupEnabled,deliveryEnabled:restaurantPublicProfile.deliveryEnabled,deliveryFeeMinor:restaurantPublicProfile.deliveryFeeMinor,deliveryMinimumMinor:restaurantPublicProfile.deliveryMinimumMinor,deliveryAreas:restaurantPublicProfile.deliveryAreas,pickupInstructions:restaurantPublicProfile.pickupInstructions,fulfillmentVersion:restaurantPublicProfile.fulfillmentVersion,address:restaurantPublicProfile.address}).from(restaurantPublicProfile).where(eq(restaurantPublicProfile.tenantId,s.tenantId)).limit(1);
+ if(!p){missing(res);return;}res.setHeader("Cache-Control","no-store");res.json({...p,pickupEnabled:p.enabled&&p.pickupEnabled,deliveryEnabled:p.enabled&&p.deliveryEnabled});
 }));
