@@ -12,6 +12,8 @@ if (!process.env.BETTER_AUTH_SECRET || process.env.BETTER_AUTH_SECRET.length < 3
 }
 const origins = (process.env.TRUSTED_ORIGINS ?? "http://localhost:3000")
   .split(",").map((entry) => entry.trim()).filter(Boolean);
+// The validated public web origin is additive; retain every existing trusted origin.
+if (process.env.PUBLIC_WEB_URL) origins.push(new URL(process.env.PUBLIC_WEB_URL).origin);
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:4000",
   secret: process.env.BETTER_AUTH_SECRET,
