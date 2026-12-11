@@ -52,6 +52,7 @@ export default function LoginPage(){
    if(inviteNext){router.replace(inviteNext);return;}
    try{
      const context=await getContext();
+     if(context.role==="waiter"){await authClient.signOut();setError(t(locale,"mobileOnly"));return;}
      if(platformMode&&context.role!=="platform_admin"){
        await authClient.signOut();
        setError(locale==="en"?"Platform administrator account required.":locale==="fa-AF"?
