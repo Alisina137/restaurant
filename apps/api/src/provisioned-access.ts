@@ -1,6 +1,6 @@
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {fromNodeHeaders} from "better-auth/node";
-import {hashPassword} from "better-auth/crypto";
+import {hashPassword,verifyPassword} from "better-auth/crypto";
 import {restaurantLoginUsername} from "@dineflow/shared";
 import {and,eq} from "drizzle-orm";
 import {randomBytes,randomUUID} from "node:crypto";
@@ -10,7 +10,7 @@ import {legacyFixtureMode} from "./restaurant-provisioning-policy";
 import {db} from "./db";
 import {assertCapacity} from "./phase12-entitlements";
 import {account,auditEvent,location,platformAdmin,provisionedAccount,
- restaurantSession,restaurantSetting,session,tenant,tenantMembership,
+ restaurantSession,restaurantSetting,session,tenant,tenantMembership,customerIdentity,
  tenantTrial,tenantSubscription,user,userPreference} from "./schema";
 
 /**
@@ -300,6 +300,8 @@ export async function enforceRestaurantSession(req:Request,res:Response,next:Nex
  try{
   const caller=await identity(req);
   if(!caller){next();return;}
+  const [customer]=await db.select().from(customerIdentity).where(eq(customerIdentity.userId,caller.user.id)).limit(1);
+  if(customer&&!req.path.startsWith("/guest/")){failure(res,403,"CUSTOMER_ACCESS_DENIED","Use the customer workspace.");return;}
   const [issued]=await db.select().from(provisionedAccount)
    .where(eq(provisionedAccount.userId,caller.user.id)).limit(1);
   // Preserve historical disposable CI fixtures; in any real deployment,
