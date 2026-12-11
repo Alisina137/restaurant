@@ -62,7 +62,7 @@ customerOrdersRouter.post("/submit/:slug",createIpRateLimiter(30),route(async(re
   const fulfillment=calculateFulfillment(enabled.setting,input,priced.subtotal);
   if(enabled.setting.fulfillmentVersion!==claim.fulfillment.version||fulfillment.feeMinor!==claim.fulfillment.fee||fulfillment.totalMinor!==claim.fulfillment.total)fail(409,"PRICE_CHANGED","Fulfillment fees or settings changed. Review again.");
   const id=randomUUID();
-  const [created]=await tx.insert(onlineOrder).values({id,tenantId:org.id,locationId:loc.id,customerId:customer,requestKey:claim.key,requestHash:claim.hash,restaurantName:org.name,subtotalMinor:priced.subtotal,lines:priced.lines,fulfillmentMethod:input.method,deliveryFeeMinor:fulfillment.feeMinor,totalMinor:fulfillment.totalMinor,fulfillmentDetails:fulfillment.details}).returning();
+  const [created]=await tx.insert(onlineOrder).values({id,tenantId:org.id,locationId:loc.id,customerId:customer,requestKey:claim.key,requestHash:claim.hash,restaurantName:org.name,subtotalMinor:priced.subtotal,lines:priced.lines,fulfillmentMethod:input.method,deliveryFeeMinor:fulfillment.feeMinor,fulfillmentDetails:fulfillment.details}).returning();
   await tx.insert(onlineOrderEvent).values({id:randomUUID(),orderId:id,actorId:customer,status:"submitted"});
   return {order:publicOrder(created!),replayed:false};
  });
