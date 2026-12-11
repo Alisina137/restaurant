@@ -50,6 +50,8 @@ if(process.env.TRUST_PROXY_HOPS)app.set("trust proxy",Number(process.env.TRUST_P
 app.use(hardenedHeadersAndLogs);
 app.disable("x-powered-by");
 const origins = (process.env.TRUSTED_ORIGINS ?? "http://localhost:3000").split(",").map((x) => x.trim()).filter(Boolean);
+// The validated public web origin is additive; retain every existing trusted origin.
+if (process.env.PUBLIC_WEB_URL) origins.push(new URL(process.env.PUBLIC_WEB_URL).origin);
 app.use(cors({ origin(origin, callback) { callback(null, !origin || origins.includes(origin)); }, credentials: true }));
 // Public QR lookup protection is additive to the durable per-visit PIN lockout.
 app.use("/api/guest/entry",createIpRateLimiter(180));
