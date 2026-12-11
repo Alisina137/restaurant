@@ -3,7 +3,7 @@ import type {MenuName,PublicMenuItem} from "./public-menu";
 export type CustomerSelection={groupId:string;version:number;optionIds:string[]};
 export type CustomerCartLine={itemId:string;itemVersion:number;quantity:number;note:string;selections:CustomerSelection[]};
 export type CustomerCartEntry={line:CustomerCartLine;name:MenuName;unitMinor:number;optionNames:MenuName[]};
-export type CustomerCartQuote={currency:"AFN";subtotalMinor:number;lines:{itemId:string;itemVersion:number;quantity:number;note:string;itemNameFa:string;itemNamePs:string;itemNameEn:string;unitPriceMinor:number;lineTotalMinor:number;modifierSnapshot:{groupId:string;nameFa:string;namePs:string;nameEn:string;options:(MenuName&{id:string;deltaMinor:number})[]}[]}[];checkedAt:string;checkoutReviewed:boolean;orderCreated:false;orderToken?:string;ordersEnabled?:boolean};
+export type CustomerCartQuote={currency:"AFN";subtotalMinor:number;lines:{itemId:string;itemVersion:number;quantity:number;note:string;itemNameFa:string;itemNamePs:string;itemNameEn:string;unitPriceMinor:number;lineTotalMinor:number;modifierSnapshot:{groupId:string;nameFa:string;namePs:string;nameEn:string;options:(MenuName&{id:string;deltaMinor:number})[]}[]}[];checkedAt:string;checkoutReviewed:boolean;orderCreated:false;orderToken?:string;ordersEnabled?:boolean;fulfillment?:import("./fulfillment").FulfillmentQuote};
 export const CART_LIMIT=20;
 export function makeCartEntry(item:PublicMenuItem,selected:Record<string,string[]>,quantity:number,note:string):CustomerCartEntry|null{
  if(item.soldOut||!Number.isInteger(quantity)||quantity<1||quantity>99||note.length>250||!Number.isInteger(item.version)||item.groups.length>12)return null;
