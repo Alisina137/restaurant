@@ -28,7 +28,7 @@ export default function Index(){
  if(!isPending&&!data)return <View style={{flex:1,justifyContent:"center",padding:24,gap:18,backgroundColor:theme.background}}>
   <Text style={{fontSize:34,fontWeight:"800",color:theme.brand}}>DineFlow</Text>
   <View style={{flexDirection:"row",gap:18}}>{(["fa-AF","ps-AF","en"] as const).map(l=><Pressable key={l} onPress={()=>changeLocale(l)}><Text style={{color:theme.brand,paddingVertical:12}}>{l==="en"?"English":l==="fa-AF"?"دری":"پښتو"}</Text></Pressable>)}</View>
-  {([{label:c.customer,path:"/customer-account"},{label:c.waiter,path:"/sign-in"}] as const).map(item=><Pressable accessibilityRole="button" key={item.path} onPress={()=>router.push(item.path)} style={{minHeight:70,padding:18,backgroundColor:theme.surface,borderWidth:1,borderColor:theme.border,borderRadius:16,justifyContent:"center"}}><Text style={{fontSize:20,fontWeight:"700",color:theme.ink}}>{item.label}</Text></Pressable>)}
+  {([{label:c.customer,path:"/restaurants"},{label:c.waiter,path:"/sign-in"}] as const).map(item=><Pressable accessibilityRole="button" key={item.path} onPress={()=>router.push(item.path)} style={{minHeight:70,padding:18,backgroundColor:theme.surface,borderWidth:1,borderColor:theme.border,borderRadius:16,justifyContent:"center"}}><Text style={{fontSize:20,fontWeight:"700",color:theme.ink}}>{item.label}</Text></Pressable>)}
  </View>;
  return <View style={{flex:1,justifyContent:"center"}}>
   <ActivityIndicator color={theme.brand} size="large"/>
