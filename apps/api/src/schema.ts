@@ -752,3 +752,17 @@ export const pilotIncidentEvent=pgTable("pilot_incident_events",{
  uniqueIndex("pilot_incident_events_version_unique").on(t.incidentId,t.version),
  index("pilot_incident_events_tenant_order_idx").on(t.tenantId,t.id)
 ]);
+
+export const restaurantPublicProfile=pgTable("restaurant_public_profiles",{
+ tenantId:text("tenant_id").primaryKey().references(()=>tenant.id,{onDelete:"cascade"}),
+ published:boolean("published").notNull().default(false),
+ featured:boolean("featured").notNull().default(false),
+ province:text("province").notNull().default(""),
+ city:text("city").notNull().default(""),
+ address:text("address").notNull().default(""),
+ cuisine:text("cuisine").notNull().default("other"),
+ description:jsonb("description").$type<Record<string,string>>().notNull().default({}),
+ coverUrl:text("cover_url"),logoUrl:text("logo_url"),
+ hours:jsonb("hours").$type<{day:number;open:string;close:string}[]>().notNull().default([]),
+ updatedAt:timestamp("updated_at",{withTimezone:true}).notNull().defaultNow()
+},table=>[index("restaurant_public_directory_idx").on(table.published,table.province,table.cuisine,table.tenantId)]);
