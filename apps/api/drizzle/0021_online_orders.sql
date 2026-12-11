@@ -14,7 +14,7 @@ CREATE TABLE "online_orders" (
  "lines" jsonb NOT NULL CHECK (jsonb_typeof("lines") = 'array'),
  "created_at" timestamptz NOT NULL DEFAULT now(),
  "updated_at" timestamptz NOT NULL DEFAULT now(),
- UNIQUE ("customer_id","request_key")
+ CONSTRAINT "online_orders_customer_idem_idx" UNIQUE ("customer_id","request_key")
 );
 CREATE INDEX "online_orders_customer_recent_idx" ON "online_orders" ("customer_id","created_at","id");
 CREATE INDEX "online_orders_restaurant_queue_idx" ON "online_orders" ("tenant_id","status","created_at","id");
