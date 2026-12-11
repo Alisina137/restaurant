@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {addCartEntry,cartCopy,cartKey,makeCartEntry,menuName,menuPrice,readCart,selectCartOption,type CustomerCartEntry,type CustomerCartQuote,type Locale,type PublicMenuItem} from "@dineflow/shared";
+import {addCartEntry,cartCopy,onlineOrderCopy,cartKey,makeCartEntry,menuName,menuPrice,readCart,selectCartOption,type OnlineOrder,type CustomerCartEntry,type CustomerCartQuote,type Locale,type PublicMenuItem} from "@dineflow/shared";
 import {api,ApiError} from "@/lib/context";
 
 export function useCustomerCart(slug:string){
@@ -23,19 +23,38 @@ export function DishCartForm({item,locale,entries,onChange,onCart}:{item:PublicM
 }
 export function CustomerCartPanel({slug,locale,entries,onChange,onBack,storageError}:{slug:string;locale:Locale;entries:CustomerCartEntry[];onChange:(next:CustomerCartEntry[])=>void;onBack:()=>void;storageError:boolean}){
  const c=cartCopy(locale),[quote,setQuote]=useState<CustomerCartQuote|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[login,setLogin]=useState(false);
+ const o=onlineOrderCopy(locale),pendingKey="dineflow.online-pending.v1."+slug;
+ const [pending,setPending]=useState(""),[pendingReady,setPendingReady]=useState(false),[receipt,setReceipt]=useState<OnlineOrder|null>(null),[orderError,setOrderError]=useState(""),[sending,setSending]=useState(false);
+ const submitLock=useRef(false);
+ useEffect(()=>{try{setPending(localStorage.getItem(pendingKey)??"");setPendingReady(true);}catch{setOrderError(o.error);}},[pendingKey]);
+ async function submit(){
+  const token=pending||quote?.orderToken;if(!token||submitLock.current||!pendingReady)return;
+  submitLock.current=true;setSending(true);setOrderError("");
+  try{
+   if(!pending){localStorage.setItem(pendingKey,token);setPending(token);}
+   const r=await api("/api/customer/orders/submit/"+encodeURIComponent(slug),{method:"POST",body:JSON.stringify({token,lines:entries.map(e=>e.line)})});
+   setReceipt(await r.json() as OnlineOrder);
+  }catch(e){
+   if(e instanceof ApiError&&[404,409].includes(e.status)){try{localStorage.removeItem(pendingKey);setPending("");setQuote(null);}catch{}setOrderError(o.unavailable);}
+   else if(e instanceof ApiError&&[401,403].includes(e.status)){setLogin(true);setOrderError(c.signIn);}
+   else setOrderError(o.uncertain);
+  }finally{submitLock.current=false;setSending(false);}
+ }
+ function acknowledge(){if(!receipt)return;onChange([]);try{localStorage.removeItem(pendingKey);setPending("");setReceipt(null);setQuote(null);}catch{setOrderError(o.error);}}
  const seq=useRef(0);
  const fingerprint=JSON.stringify(entries);
  useEffect(()=>{seq.current++;setQuote(null);setError("");setLogin(false);setBusy(false);return()=>{seq.current++;};},[slug,fingerprint]);
- async function check(review:boolean){if(!entries.length||busy)return;const n=++seq.current;setBusy(true);setError("");setLogin(false);setQuote(null);
+ async function check(review:boolean){if(!entries.length||busy||pending||!pendingReady)return;const n=++seq.current;setBusy(true);setError("");setLogin(false);setQuote(null);
   try{const r=await api("/api/public/restaurants/"+encodeURIComponent(slug)+"/menu/cart/"+(review?"review":"quote"),{method:"POST",body:JSON.stringify({lines:entries.map(e=>e.line)})});const v=await r.json() as CustomerCartQuote;if(seq.current===n)setQuote(v);}
   catch(e){if(seq.current===n){if(e instanceof ApiError&&(e.status===401||e.status===403)){setLogin(true);setError(c.signIn);}else setError(e instanceof ApiError&&[400,404,409].includes(e.status)?c.stale:c.error);}}
   finally{if(seq.current===n)setBusy(false);}
  }
  const total=entries.reduce((n,e)=>n+e.unitMinor*e.line.quantity,0);
- return <section className="directory-detail customer-cart"><button onClick={onBack}>{c.back}</button><h2>{c.cart}</h2>{storageError&&<p role="alert">{c.storage}</p>}{!entries.length?<p>{c.empty}</p>:<>
- {entries.map((e,i)=><article key={cartKey(e)+i} className="cart-line"><div><h3>{menuName(e.name,locale)}</h3>{e.optionNames.map((o,j)=><small key={j}>{menuName(o,locale)} · </small>)}{e.line.note&&<p>{e.line.note}</p>}<p><bdi>{menuPrice((quote?.lines[i]?.lineTotalMinor??e.unitMinor*e.line.quantity),locale)}</bdi></p></div><div className="cart-actions"><label>{c.quantity}<input aria-label={c.quantity} type="number" min={1} max={99} value={e.line.quantity} onChange={ev=>{const quantity=Number(ev.target.value);if(Number.isInteger(quantity)&&quantity>=1&&quantity<=99)onChange(entries.map((x,j)=>j===i?{...x,line:{...x.line,quantity}}:x));}}/></label><button onClick={()=>onChange(entries.filter((_,j)=>j!==i))}>{c.remove}</button></div></article>)}
+ return <section className="directory-detail customer-cart"><button disabled={sending} onClick={onBack}>{c.back}</button><h2>{c.cart}</h2><p><Link href="/customer/orders">{o.mine}</Link></p>{receipt?<div role="status"><h3>{o.received}</h3><p>{receipt.id}</p><p>{o[receipt.status]} · {menuPrice(receipt.subtotalMinor,locale)}</p><button onClick={acknowledge}>{o.done}</button></div>:null}{orderError&&<p role="alert">{orderError}</p>}{pending&&!receipt&&<p>{o.uncertain} <button disabled={sending} onClick={()=>void submit()}>{sending?o.sending:o.retry}</button></p>}{storageError&&<p role="alert">{c.storage}</p>}{!entries.length?<p>{c.empty}</p>:<>
+ {entries.map((e,i)=><article key={cartKey(e)+i} className="cart-line"><div><h3>{menuName(e.name,locale)}</h3>{e.optionNames.map((o,j)=><small key={j}>{menuName(o,locale)} · </small>)}{e.line.note&&<p>{e.line.note}</p>}<p><bdi>{menuPrice((quote?.lines[i]?.lineTotalMinor??e.unitMinor*e.line.quantity),locale)}</bdi></p></div><div className="cart-actions"><label>{c.quantity}<input disabled={!!pending||!pendingReady||sending} aria-label={c.quantity} type="number" min={1} max={99} value={e.line.quantity} onChange={ev=>{const quantity=Number(ev.target.value);if(Number.isInteger(quantity)&&quantity>=1&&quantity<=99)onChange(entries.map((x,j)=>j===i?{...x,line:{...x.line,quantity}}:x));}}/></label><button disabled={!!pending||!pendingReady||sending} onClick={()=>onChange(entries.filter((_,j)=>j!==i))}>{c.remove}</button></div></article>)}
  <p><strong>{quote?c.total:c.subtotal}: <bdi>{menuPrice(quote?.subtotalMinor??total,locale)}</bdi></strong></p>
  {quote&&<p role="status">{quote.checkoutReviewed?c.review:c.verified} · {new Date(quote.checkedAt).toLocaleTimeString()}</p>}{error&&<p role="alert">{error}</p>}{login&&<p><Link href={"/customer?restaurant="+encodeURIComponent(slug)}>{c.account}</Link></p>}
- <div className="cart-actions"><button disabled={busy} onClick={()=>void check(false)}>{busy?c.busy:c.quote}</button><button disabled={busy} onClick={()=>void check(true)}>{c.review}</button><button disabled={busy} onClick={()=>onChange([])}>{c.clear}</button></div>
- </>}<p>{c.pending}</p></section>;
+ <div className="cart-actions"><button disabled={busy||!!pending||!pendingReady||sending} onClick={()=>void check(false)}>{busy?c.busy:c.quote}</button><button disabled={busy} onClick={()=>void check(true)}>{c.review}</button><button disabled={busy||!!pending||!pendingReady||sending} onClick={()=>onChange([])}>{c.clear}</button></div>
+ {quote?.checkoutReviewed&&!pending&&!receipt&&<div>{quote.orderToken?<><p>{o.confirm}</p><button disabled={sending||!pendingReady} onClick={()=>void submit()}>{o.submit}</button></>:<p>{o.unavailable}</p>}</div>}
+ </>}<p>{o.pending}</p></section>;
 }
