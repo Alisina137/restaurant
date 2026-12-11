@@ -126,3 +126,5 @@ export * from './order-tracking';
 export * from './reservations';
 
 export * from './reputation';
+
+export * from './customer-workspace';
