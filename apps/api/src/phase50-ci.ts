@@ -22,7 +22,7 @@ async function main(){
  try{
   await db.insert(restaurantPublicProfile).values({tenantId:org.id,...fixtureProfile});
   const reservationQueue="/api/tenant/reservations",reservationRequest="/api/customer/reservations/request/"+org.slug;
-  const [section]=await db.select().from(diningSection).where(eq(diningSection.locationId,loc.id)).limit(1);assert.ok(section);
+  const section={id:"p53-section-"+item};await db.insert(diningSection).values({id:section.id,tenantId:org.id,locationId:loc.id,name:"P53 fixture section"});
   const reservationTable="p53-"+item;
   await db.insert(diningTable).values({id:reservationTable,tenantId:org.id,locationId:loc.id,sectionId:section.id,label:"P53 test table",seats:20});
   const slot=new Date(Math.ceil((Date.now()+86400000+270*60000)/1800000)*1800000).toISOString();
@@ -113,6 +113,7 @@ async function main(){
    if(reservations.length)await tx.delete(reservationEvent).where(inArray(reservationEvent.reservationId,reservations.map(x=>x.id)));
    await tx.delete(tableReservation).where(inArray(tableReservation.customerId,[a.id,b.id]));
    await tx.delete(diningTable).where(eq(diningTable.id,"p53-"+item));
+   await tx.delete(diningSection).where(eq(diningSection.id,"p53-section-"+item));
    const rows=await tx.select({id:onlineOrder.id}).from(onlineOrder).where(inArray(onlineOrder.customerId,[a.id,b.id]));
    if(rows.length)await tx.delete(onlineOrderEvent).where(inArray(onlineOrderEvent.orderId,rows.map(x=>x.id)));
    await tx.delete(onlineOrder).where(inArray(onlineOrder.customerId,[a.id,b.id]));
