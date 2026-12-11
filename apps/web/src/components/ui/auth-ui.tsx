@@ -1,22 +1,20 @@
 "use client";
 
-import {useEffect,useState,type ChangeEvent} from "react";
+import {createContext,useContext,useEffect,useState,type ChangeEvent,type ReactNode} from "react";
 import {Eye,EyeOff,LockKeyhole} from "lucide-react";
 import {direction,isLocale,type Locale} from "@dineflow/shared";
 import {au} from "@/lib/auth-ux-copy";
 
-export function useAuthLocale(){
-  const [locale,setLocale]=useState<Locale>("fa-AF");
-  useEffect(()=>{
-    try{const saved=localStorage.getItem("dineflow-locale");if(isLocale(saved))setLocale(saved);}catch{}
-  },[]);
-  useEffect(()=>{
-    document.documentElement.lang=locale;
-    document.documentElement.dir=direction(locale);
-    try{localStorage.setItem("dineflow-locale",locale);}catch{}
-  },[locale]);
-  return {locale,setLocale};
+const AuthLocaleContext=createContext<{locale:Locale;setLocale:(value:Locale)=>void}|null>(null);
+function useLocalAuthLocale(enabled:boolean){
+ const [locale,setLocale]=useState<Locale>("fa-AF"),[ready,setReady]=useState(false);
+ useEffect(()=>{if(!enabled)return;try{const saved=localStorage.getItem("dineflow-locale");if(isLocale(saved))setLocale(saved);}catch{}setReady(true);
+ const sync=(e:StorageEvent)=>{if(e.key==="dineflow-locale"&&isLocale(e.newValue))setLocale(e.newValue);};window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync);},[enabled]);
+ useEffect(()=>{if(!enabled||!ready)return;document.documentElement.lang=locale;document.documentElement.dir=direction(locale);try{localStorage.setItem("dineflow-locale",locale);}catch{}},[enabled,ready,locale]);
+ return {locale,setLocale};
 }
+export function AuthLocaleProvider({children}:{children:ReactNode}){const value=useLocalAuthLocale(true);return <AuthLocaleContext.Provider value={value}>{children}</AuthLocaleContext.Provider>;}
+export function useAuthLocale(){const shared=useContext(AuthLocaleContext),local=useLocalAuthLocale(!shared);return shared??local;}
 export function AuthLanguage({locale,onChange,id="auth-language"}:{
   locale:Locale;onChange:(next:Locale)=>void;id?:string;
 }){
