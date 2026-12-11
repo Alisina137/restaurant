@@ -38,7 +38,7 @@ export default function CustomerAccount(){
  async function resend(){
   if(lock.current||!email.includes("@"))return;
   lock.current=true;setBusy(true);setError("");
-  try{const result=await authClient.sendVerificationEmail({email:email.trim().toLowerCase(),callbackURL:"https://dineflow-web.onrender.com/login"});
+  try{const result=await authClient.sendVerificationEmail({email:email.trim().toLowerCase(),callbackURL:"https://dineflow-web.onrender.com/customer"});
    if(result.error)throw new Error("VERIFY_FAILED");setNotice(c.verify);
   }catch{setError(c.error);}finally{lock.current=false;setBusy(false);}
  }
