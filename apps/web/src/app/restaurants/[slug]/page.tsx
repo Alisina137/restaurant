@@ -8,8 +8,9 @@ import {useCustomerCart,DishCartForm,CustomerCartPanel} from "@/components/custo
 import {api,ApiError} from "@/lib/context";
 import "../directory.css";
 import "./menu.css";
-export default function RestaurantMenu(){
- const {slug}=useParams<{slug:string}>(),{locale,setLocale}=useAuthLocale(),c=directoryCopy(locale),m=publicMenuCopy(locale);
+export default function RestaurantMenu(){const {slug}=useParams<{slug:string}>();return <RestaurantMenuView key={slug} slug={slug}/>;}
+function RestaurantMenuView({slug}:{slug:string}){
+ const {locale,setLocale}=useAuthLocale(),c=directoryCopy(locale),m=publicMenuCopy(locale);
  const cart=useCustomerCart(slug),cc=cartCopy(locale),[cartOpen,setCartOpen]=useState(false);
  useEffect(()=>{setCartOpen(new URLSearchParams(window.location.search).get("cart")==="1");},[slug]);
  const base="/api/public/restaurants/"+encodeURIComponent(slug);
@@ -37,10 +38,10 @@ export default function RestaurantMenu(){
  const refresh=()=>reset(()=>setRevision(v=>v+1));
  return <main className="directory public-menu" dir={direction(locale)}>
  <header className="directory-header"><Link href="/restaurants">{c.back} · {c.title}</Link><AuthLanguage locale={locale} onChange={setLocale}/><Link href="/customer">{c.account}</Link><button disabled={!cart.ready} onClick={()=>setCartOpen(v=>!v)}>{cc.cart} ({cart.entries.reduce((n,e)=>n+e.line.quantity,0)})</button></header>
- {profileError?<section role="alert"><h1>{notFound?m.notFound:m.error}</h1><button onClick={refresh}>{m.retry}</button></section>:!restaurant?<p role="status">{c.loading}</p>:<>
+ {cartOpen&&cart.ready?<CustomerCartPanel slug={slug} locale={locale} entries={cart.entries} onChange={cart.change} storageError={cart.storageError} onBack={()=>setCartOpen(false)}/>:profileError?<section role="alert"><h1>{notFound?m.notFound:m.error}</h1><button onClick={refresh}>{m.retry}</button></section>:!restaurant?<p role="status">{c.loading}</p>:<>
  <section className="public-menu-hero">{restaurant.coverUrl&&<img className="public-menu-cover" src={restaurant.coverUrl} alt="" referrerPolicy="no-referrer"/>}<div className="public-menu-identity">{restaurant.logoUrl&&<img className="directory-logo" src={restaurant.logoUrl} alt="" referrerPolicy="no-referrer"/>}<div><h1>{restaurant.name}</h1><p>{restaurant.province} · {restaurant.city} · {cuisineLabel(locale,restaurant.cuisine)}</p><p className="directory-meta">{restaurant.openNow===null?c.unknown:restaurant.openNow?c.open:c.closed}</p></div></div></section>
  <nav className="public-menu-tabs" aria-label={m.menu}><button aria-pressed={tab==="menu"} onClick={()=>setTab("menu")}>{m.menu}</button><button aria-pressed={tab==="about"} onClick={()=>setTab("about")}>{m.about}</button></nav>
- {cartOpen&&cart.ready?<CustomerCartPanel slug={slug} locale={locale} entries={cart.entries} onChange={cart.change} storageError={cart.storageError} onBack={()=>setCartOpen(false)}/>:tab==="about"?<section className="directory-detail"><p>{restaurantDescription(restaurant,locale)}</p><h2>{c.address}</h2><p>{restaurant.address}</p><h2>{c.hours}</h2>{restaurant.hours.length?restaurant.hours.slice().sort((a,b)=>a.day-b.day).map(h=><p key={h.day}>{c.days.split(",")[h.day]} <bdi>{h.open} – {h.close}</bdi></p>):<p>{c.unknown}</p>}</section>:<>
+ {tab==="about"?<section className="directory-detail"><p>{restaurantDescription(restaurant,locale)}</p><h2>{c.address}</h2><p>{restaurant.address}</p><h2>{c.hours}</h2>{restaurant.hours.length?restaurant.hours.slice().sort((a,b)=>a.day-b.day).map(h=><p key={h.day}>{c.days.split(",")[h.day]} <bdi>{h.open} – {h.close}</bdi></p>):<p>{c.unknown}</p>}</section>:<>
  <p className="public-menu-note">{cc.pending}</p>
  <section className="directory-filters"><label>{m.search}<input value={q} maxLength={100} onChange={e=>reset(()=>setQ(e.target.value))}/></label><label>{m.all}<select value={category} onChange={e=>reset(()=>setCategory(e.target.value))}><option value="">{m.all}</option>{menu?.categories.map(x=><option key={x.id} value={x.id}>{menuName(x,locale)}</option>)}</select></label><label className="directory-check"><input type="checkbox" checked={available} onChange={e=>reset(()=>setAvailable(e.target.checked))}/>{m.availableOnly}</label><button onClick={refresh}>{m.refresh}</button></section>
  {error&&<p role="alert">{m.error} <button onClick={()=>setRevision(v=>v+1)}>{m.retry}</button></p>}
