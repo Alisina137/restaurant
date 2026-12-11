@@ -6,10 +6,11 @@ import {api,ApiError} from "@/lib/context";
 
 export function useCustomerCart(slug:string){
  const key="dineflow.cart.v1."+slug;
- const [entries,setEntries]=useState<CustomerCartEntry[]>([]),[ready,setReady]=useState(false),[storageError,setStorageError]=useState(false);
- useEffect(()=>{setReady(false);try{setEntries(readCart(localStorage.getItem(key)));setStorageError(false);}catch{setEntries([]);setStorageError(true);}setReady(true);},[key]);
- function change(next:CustomerCartEntry[]){setEntries(next);try{localStorage.setItem(key,JSON.stringify(next));setStorageError(false);}catch{setStorageError(true);}}
- return {entries,ready,storageError,change};
+ const [entries,setEntries]=useState<CustomerCartEntry[]>([]),[loadedKey,setLoadedKey]=useState(""),[storageError,setStorageError]=useState(false);
+ const ready=loadedKey===key;
+ useEffect(()=>{try{setEntries(readCart(localStorage.getItem(key)));setStorageError(false);}catch{setEntries([]);setStorageError(true);}setLoadedKey(key);},[key]);
+ function change(next:CustomerCartEntry[]){if(!ready)return;setEntries(next);try{localStorage.setItem(key,JSON.stringify(next));setStorageError(false);}catch{setStorageError(true);}}
+ return {entries:ready?entries:[],ready,storageError,change};
 }
 export function DishCartForm({item,locale,entries,onChange,onCart}:{item:PublicMenuItem;locale:Locale;entries:CustomerCartEntry[];onChange:(next:CustomerCartEntry[])=>void;onCart:()=>void}){
  const c=cartCopy(locale),[selected,setSelected]=useState<Record<string,string[]>>({}),[quantity,setQuantity]=useState(1),[note,setNote]=useState(""),[error,setError]=useState(false);
@@ -34,7 +35,7 @@ export function CustomerCartPanel({slug,locale,entries,onChange,onBack,storageEr
  return <section className="directory-detail customer-cart"><button onClick={onBack}>{c.back}</button><h2>{c.cart}</h2>{storageError&&<p role="alert">{c.storage}</p>}{!entries.length?<p>{c.empty}</p>:<>
  {entries.map((e,i)=><article key={cartKey(e)+i} className="cart-line"><div><h3>{menuName(e.name,locale)}</h3>{e.optionNames.map((o,j)=><small key={j}>{menuName(o,locale)} · </small>)}{e.line.note&&<p>{e.line.note}</p>}<p><bdi>{menuPrice((quote?.lines[i]?.lineTotalMinor??e.unitMinor*e.line.quantity),locale)}</bdi></p></div><div className="cart-actions"><label>{c.quantity}<input aria-label={c.quantity} type="number" min={1} max={99} value={e.line.quantity} onChange={ev=>{const quantity=Number(ev.target.value);if(Number.isInteger(quantity)&&quantity>=1&&quantity<=99)onChange(entries.map((x,j)=>j===i?{...x,line:{...x.line,quantity}}:x));}}/></label><button onClick={()=>onChange(entries.filter((_,j)=>j!==i))}>{c.remove}</button></div></article>)}
  <p><strong>{quote?c.total:c.subtotal}: <bdi>{menuPrice(quote?.subtotalMinor??total,locale)}</bdi></strong></p>
- {quote&&<p role="status">{c.verified} · {new Date(quote.checkedAt).toLocaleTimeString()}</p>}{error&&<p role="alert">{error}</p>}{login&&<p><Link href="/customer">{c.account}</Link></p>}
+ {quote&&<p role="status">{quote.checkoutReviewed?c.review:c.verified} · {new Date(quote.checkedAt).toLocaleTimeString()}</p>}{error&&<p role="alert">{error}</p>}{login&&<p><Link href={"/customer?restaurant="+encodeURIComponent(slug)}>{c.account}</Link></p>}
  <div className="cart-actions"><button disabled={busy} onClick={()=>void check(false)}>{busy?c.busy:c.quote}</button><button disabled={busy} onClick={()=>void check(true)}>{c.review}</button><button disabled={busy} onClick={()=>onChange([])}>{c.clear}</button></div>
  </>}<p>{c.pending}</p></section>;
 }
