@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { isLocale } from "@dineflow/shared";
 import { auth } from "./auth";
 import { customerAuthRouter } from "./customer-auth";
+import {publicMenuRouter} from "./public-menu";
 import {publicDirectoryRouter,ownerDirectoryRouter,featuredDirectoryRouter} from "./restaurant-directory";
 import { db, pool } from "./db";
 import { auditEvent, tenantMembership, userPreference, orderOutbox, provisionedAccount } from "./schema";
@@ -69,6 +70,7 @@ app.post("/api/auth/sign-up/email",(req,res,next)=>{
 app.all("/api/auth/*", toNodeHandler(auth));
 app.use(express.json({ limit: "32kb" }));
 app.use("/api/customer",customerAuthRouter);
+app.use("/api/public",publicMenuRouter);
 app.use("/api/public",publicDirectoryRouter);
 app.use("/api",enforceRestaurantSession);
 app.use("/api/tenant/public-profile",ownerDirectoryRouter);
