@@ -2,9 +2,8 @@ import {Router,type Request,type Response} from "express";
 import {and,asc,eq,inArray,isNull,sql,type SQL} from "drizzle-orm";
 import {db} from "./db";
 import {tenant,location,restaurantPublicProfile,menuCategory,menuItem,menuItemGroup,menuModifierGroup,menuModifierOption,menuImage} from "./schema";
-import {fromNodeHeaders} from "better-auth/node";
-import {auth} from "./auth";
-import {customerIdentity,tenantMembership,platformAdmin,provisionedAccount} from "./schema";
+import {verifiedCustomer} from "./online-orders";
+import {issueOrderToken} from "./online-order-token";
 import {bodyObject,fail,isRecord,route} from "./menu-helpers";
 import {parseOrder,priceLines} from "./order-core";
 import {CART_LIMIT} from "@dineflow/shared";
@@ -24,7 +23,7 @@ async function scope(slug:unknown){
  const [row]=await db.select({tenantId:tenant.id,locationId:location.id}).from(tenant)
  .innerJoin(restaurantPublicProfile,eq(restaurantPublicProfile.tenantId,tenant.id))
  .innerJoin(location,eq(location.tenantId,tenant.id))
- .where(and(eq(tenant.slug,slug),inArray(tenant.status,["active","trial"]),eq(restaurantPublicProfile.published,true))).limit(1);
+ .where(and(eq(tenant.slug,slug),inArray(tenant.status,["active","trial"]),eq(restaurantPublicProfile.published,true))).orderBy(location.id).limit(1);
  return row??null;
 }
 type Scope=NonNullable<Awaited<ReturnType<typeof scope>>>;
@@ -66,18 +65,7 @@ publicMenuRouter.get("/restaurants/:slug/menu/images/:id",endpoint(async(req,res
 publicMenuRouter.post("/restaurants/:slug/menu/cart/:action",createIpRateLimiter(40),route(async(req,res)=>{
  const action=req.params.action;
  if(action!=="quote"&&action!=="review")fail(404,"NOT_FOUND","Unknown cart action.");
- if(action==="review"){
-  const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
-  if(!session)fail(401,"UNAUTHENTICATED","Customer sign in required.");
-  const id=session.user.id;
-  const [customers,members,admins,issued]=await Promise.all([
-   db.select({id:customerIdentity.userId}).from(customerIdentity).where(eq(customerIdentity.userId,id)).limit(1),
-   db.select({id:tenantMembership.userId}).from(tenantMembership).where(eq(tenantMembership.userId,id)).limit(1),
-   db.select({id:platformAdmin.userId}).from(platformAdmin).where(eq(platformAdmin.userId,id)).limit(1),
-   db.select({id:provisionedAccount.userId}).from(provisionedAccount).where(eq(provisionedAccount.userId,id)).limit(1)
-  ]);
-  if(!session.user.emailVerified||!customers.length||members.length||admins.length||issued.length)fail(403,"CUSTOMER_ACCESS_DENIED","Verified customer account required.");
- }
+ const customer=action==="review"?await verifiedCustomer(req):null;
  const body=bodyObject(req);
  if(Object.keys(body).some(k=>k!=="lines")||!Array.isArray(body.lines)||body.lines.length<1||body.lines.length>CART_LIMIT)fail(400,"INVALID_CART","Invalid cart.");
  for(const line of body.lines){
@@ -96,5 +84,7 @@ publicMenuRouter.post("/restaurants/:slug/menu/cart/:action",createIpRateLimiter
   return result;
  });
  res.setHeader("Cache-Control","no-store");
- res.json({currency:"AFN",subtotalMinor:priced.subtotal,lines:priced.lines,checkedAt:new Date().toISOString(),checkoutReviewed:action==="review",orderCreated:false});
+ const [setting]=await db.select({enabled:restaurantPublicProfile.onlineOrdersEnabled}).from(restaurantPublicProfile).where(eq(restaurantPublicProfile.tenantId,s.tenantId)).limit(1);
+ const enabled=setting?.enabled??false;
+ res.json({currency:"AFN",subtotalMinor:priced.subtotal,lines:priced.lines,checkedAt:new Date().toISOString(),checkoutReviewed:action==="review",orderCreated:false,ordersEnabled:enabled,...(customer&&enabled&&typeof req.params.slug==="string"?{orderToken:issueOrderToken(customer,req.params.slug,parsed.hash,priced.subtotal)}:{})});
 }));
