@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {ActivityIndicator,KeyboardAvoidingView,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from "react-native";
 import {router} from "expo-router";
-import {customerCopy,direction} from "@dineflow/shared";
+import {customerCopy,directoryCopy,direction} from "@dineflow/shared";
 import {authClient} from "../src/auth-client";
 import {floorRequest,FloorRequestError} from "../src/floor-api";
 import {useLocale} from "../src/locale";
@@ -50,7 +50,7 @@ export default function CustomerAccount(){
  </View>;
  return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS==="ios"?"padding":undefined}>
   <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-   <Text style={styles.brand}>DineFlow</Text>
+   <Text style={styles.brand}>DineFlow</Text><Pressable onPress={()=>router.push("/restaurants")}><Text style={styles.link}>{directoryCopy(locale).title}</Text></Pressable>
    <View style={{flexDirection:rtl?"row-reverse":"row",gap:12}}>{(["fa-AF","ps-AF","en"] as const).map(l=><Pressable key={l} accessibilityRole="button" onPress={()=>changeLocale(l)}><Text style={styles.link}>{l==="en"?"English":l==="fa-AF"?"دری":"پښتو"}</Text></Pressable>)}</View>
    <Text style={[styles.title,{textAlign:rtl?"right":"left"}]}>{person?c.welcome:c.title}</Text>
    {checking?<ActivityIndicator color={theme.brand}/>:person?<><Text style={styles.label}>{person.user.name}</Text><Text style={styles.label}>{person.user.email}</Text><Pressable style={styles.button} onPress={()=>void leave()}><Text style={styles.buttonText}>{c.logout}</Text></Pressable></>:<>
