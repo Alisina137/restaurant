@@ -98,6 +98,13 @@ staffOnlineOrdersRouter.post("/:id/decision",route(async(req,res)=>{
  const actor=await staff(req),id=field(req.params.id,100,"Order ID",1),body=bodyObject(req),version=int(body.version,"Version",1,2_000_000_000),status=body.status;
  if(Object.keys(body).length!==2||(status!=="accepted"&&status!=="rejected"))fail(400,"INVALID_DECISION","Invalid order decision.");
  const result=await db.transaction(async tx=>{
+  await tx.execute(sql`SELECT id FROM tenants WHERE id=${actor.tenantId} FOR SHARE`);
+  if(status==="accepted"){
+   const [org]=await tx.select({status:tenant.status}).from(tenant).where(eq(tenant.id,actor.tenantId)).limit(1);
+   if(!["active","trial"].includes(org?.status??""))fail(409,"RESTAURANT_UNAVAILABLE","Restaurant unavailable.");
+  }
+  const [member]=await tx.select({id:tenantMembership.id}).from(tenantMembership).where(and(eq(tenantMembership.tenantId,actor.tenantId),eq(tenantMembership.userId,actor.id),eq(tenantMembership.status,"active"),inArray(tenantMembership.role,["owner","manager"]))).limit(1);
+  if(!member)fail(403,"ACCESS_DENIED","Active restaurant membership required.");
   const [row]=await tx.update(onlineOrder).set({status,version:sql`${onlineOrder.version}+1`,updatedAt:new Date()}).where(and(eq(onlineOrder.id,id),eq(onlineOrder.tenantId,actor.tenantId),eq(onlineOrder.status,"submitted"),eq(onlineOrder.version,version))).returning();
   if(!row)fail(409,"ORDER_CHANGED","Order unavailable or already decided.");
   await tx.insert(onlineOrderEvent).values({id:randomUUID(),orderId:id,actorId:actor.id,status});return publicOrder(row);
