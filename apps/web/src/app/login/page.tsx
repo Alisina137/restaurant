@@ -128,7 +128,7 @@ export default function LoginPage(){
        <button className="button button-primary button-wide" type="submit" disabled={busy}>
          <span>{busy?t(locale,"loading"):t(locale,"signIn")}</span>{busy?<span className="button-spinner"/>:arrow}
        </button>
-       <p className="auth-note"><Link href="/customer">{locale==="en"?"Customer account":locale==="fa-AF"?"حساب مشتری":"د پېرودونکي حساب"}</Link></p>
+       <p className="auth-note"><Link href="/restaurants">{locale==="en"?"Explore restaurants":locale==="fa-AF"?"رستورانت‌ها":"رستورانتونه وپلټئ"}</Link> · <Link href="/customer">{locale==="en"?"Customer account":locale==="fa-AF"?"حساب مشتری":"د پېرودونکي حساب"}</Link></p>
        <p className="auth-note">{t(locale,"support")}</p>
        <p className="auth-note">
          {locale==="en"?"Accounts are issued by your restaurant owner or the platform administrator.":
