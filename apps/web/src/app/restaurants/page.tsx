@@ -1,11 +1,13 @@
 "use client";
 import {useEffect,useState} from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import {CUISINES,PROVINCES,directoryCopy,cuisineLabel,restaurantDescription,direction,type Cuisine,type DirectoryRestaurant,type DirectoryResult} from "@dineflow/shared";
 import {AuthLanguage,useAuthLocale} from "@/components/ui/auth-ui";
 import {api} from "@/lib/context";
 import "./directory.css";
 export default function Directory(){
+ const router=useRouter();
  const {locale,setLocale}=useAuthLocale(),c=directoryCopy(locale);
  const [q,setQ]=useState(""),[province,setProvince]=useState(""),[city,setCity]=useState(""),[cuisine,setCuisine]=useState(""),[sort,setSort]=useState("recommended"),[open,setOpen]=useState(false);
  const [rows,setRows]=useState<DirectoryRestaurant[]>([]),[next,setNext]=useState<number|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState(false),[retry,setRetry]=useState(0);
@@ -16,7 +18,7 @@ export default function Directory(){
  const timer=setTimeout(()=>{void api("/api/public/restaurants?"+key,{signal:controller.signal}).then(r=>r.json() as Promise<DirectoryResult>).then(r=>{if(current){setRows(old=>offset===0?r.restaurants:[...old,...r.restaurants.filter(x=>!old.some(y=>y.slug===x.slug))]);setNext(r.nextOffset);}}).catch(()=>{if(current)setError(true);}).finally(()=>{if(current)setBusy(false);});},250);
  return()=>{current=false;clearTimeout(timer);controller.abort();};},[key,offset,retry]);
  const change=(fn:()=>void)=>{setOffset(0);setRows([]);setNext(null);setDetail(null);fn();};
- async function show(slug:string){setError(false);try{const r=await api("/api/public/restaurants/"+encodeURIComponent(slug));setDetail(await r.json());}catch{setError(true);}}
+ function show(slug:string){router.push("/restaurants/"+encodeURIComponent(slug));}
  const image=(url:string|null,cls:string)=><>{url&&<img className={cls} src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display="none";}}/>}</>;
  const state=(r:DirectoryRestaurant)=>r.openNow===null?c.unknown:r.openNow?c.open:c.closed;
  return <main className="directory" dir={direction(locale)}>
