@@ -2,6 +2,12 @@ import {Router,type Request,type Response} from "express";
 import {and,asc,eq,inArray,isNull,sql,type SQL} from "drizzle-orm";
 import {db} from "./db";
 import {tenant,location,restaurantPublicProfile,menuCategory,menuItem,menuItemGroup,menuModifierGroup,menuModifierOption,menuImage} from "./schema";
+import {fromNodeHeaders} from "better-auth/node";
+import {auth} from "./auth";
+import {customerIdentity,tenantMembership,platformAdmin,provisionedAccount} from "./schema";
+import {bodyObject,fail,isRecord,route} from "./menu-helpers";
+import {parseOrder,priceLines} from "./order-core";
+import {CART_LIMIT} from "@dineflow/shared";
 import {loadMenuImage} from "./media-storage";
 import {createIpRateLimiter} from "./production-hardening";
 import type {PublicMenu,PublicMenuItem,PublicMenuGroup} from "@dineflow/shared";
@@ -22,12 +28,12 @@ async function scope(slug:unknown){
  return row??null;
 }
 type Scope=NonNullable<Awaited<ReturnType<typeof scope>>>;
-const itemProjection={id:menuItem.id,categoryId:menuItem.categoryId,nameFa:menuItem.nameFa,namePs:menuItem.namePs,nameEn:menuItem.nameEn,description:menuItem.description,allergens:menuItem.allergens,priceMinor:menuItem.priceMinor,soldOut:menuItem.soldOut,preparationMinutes:menuItem.preparationMinutes,imageId:menuImage.id};
+const itemProjection={id:menuItem.id,version:menuItem.version,categoryId:menuItem.categoryId,nameFa:menuItem.nameFa,namePs:menuItem.namePs,nameEn:menuItem.nameEn,description:menuItem.description,allergens:menuItem.allergens,priceMinor:menuItem.priceMinor,soldOut:menuItem.soldOut,preparationMinutes:menuItem.preparationMinutes,imageId:menuImage.id};
 function visible(s:Scope){return and(eq(menuItem.tenantId,s.tenantId),eq(menuItem.locationId,s.locationId),eq(menuItem.published,true),isNull(menuItem.archivedAt),eq(menuCategory.tenantId,s.tenantId),eq(menuCategory.locationId,s.locationId),eq(menuCategory.published,true),isNull(menuCategory.archivedAt));}
 function items(s:Scope){return db.select(itemProjection).from(menuItem).innerJoin(menuCategory,eq(menuCategory.id,menuItem.categoryId)).leftJoin(menuImage,and(eq(menuImage.id,menuItem.imageId),eq(menuImage.tenantId,s.tenantId),eq(menuImage.locationId,s.locationId)));}
 async function withGroups(s:Scope,rows:Omit<PublicMenuItem,"groups">[]):Promise<PublicMenuItem[]>{
  if(!rows.length)return [];
- const groups=await db.select({itemId:menuItemGroup.itemId,id:menuModifierGroup.id,nameFa:menuModifierGroup.nameFa,namePs:menuModifierGroup.namePs,nameEn:menuModifierGroup.nameEn,minSelections:menuModifierGroup.minSelections,maxSelections:menuModifierGroup.maxSelections}).from(menuItemGroup).innerJoin(menuModifierGroup,eq(menuModifierGroup.id,menuItemGroup.groupId)).where(and(inArray(menuItemGroup.itemId,rows.map(r=>r.id)),eq(menuModifierGroup.tenantId,s.tenantId),eq(menuModifierGroup.locationId,s.locationId),isNull(menuModifierGroup.archivedAt))).orderBy(asc(menuModifierGroup.id));
+ const groups=await db.select({itemId:menuItemGroup.itemId,id:menuModifierGroup.id,version:menuModifierGroup.version,nameFa:menuModifierGroup.nameFa,namePs:menuModifierGroup.namePs,nameEn:menuModifierGroup.nameEn,minSelections:menuModifierGroup.minSelections,maxSelections:menuModifierGroup.maxSelections}).from(menuItemGroup).innerJoin(menuModifierGroup,eq(menuModifierGroup.id,menuItemGroup.groupId)).where(and(inArray(menuItemGroup.itemId,rows.map(r=>r.id)),eq(menuModifierGroup.tenantId,s.tenantId),eq(menuModifierGroup.locationId,s.locationId),isNull(menuModifierGroup.archivedAt))).orderBy(asc(menuModifierGroup.id));
  const ids=[...new Set(groups.map(g=>g.id))];
  const options=ids.length?await db.select({groupId:menuModifierOption.groupId,id:menuModifierOption.id,nameFa:menuModifierOption.nameFa,namePs:menuModifierOption.namePs,nameEn:menuModifierOption.nameEn,deltaMinor:menuModifierOption.deltaMinor}).from(menuModifierOption).where(and(inArray(menuModifierOption.groupId,ids),eq(menuModifierOption.active,true))).orderBy(asc(menuModifierOption.sortOrder),asc(menuModifierOption.id)):[];
  const byGroup=new Map<string,PublicMenuGroup["options"]>();for(const {groupId,...option} of options){const list=byGroup.get(groupId)??[];list.push(option);byGroup.set(groupId,list);}
@@ -54,4 +60,41 @@ publicMenuRouter.get("/restaurants/:slug/menu/images/:id",endpoint(async(req,res
  const [image]=await db.select({key:menuImage.storageKey}).from(menuImage).innerJoin(menuItem,eq(menuItem.imageId,menuImage.id)).innerJoin(menuCategory,eq(menuItem.categoryId,menuCategory.id)).where(and(visible(s),eq(menuImage.id,id),eq(menuImage.tenantId,s.tenantId),eq(menuImage.locationId,s.locationId),eq(menuImage.contentType,"image/webp"))).limit(1);
  if(!image){missing(res);return;}
  const bytes=await loadMenuImage(image.key);res.setHeader("Content-Type","image/webp");res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.send(bytes);
+}));
+
+/** Read-only estimates and verified customer checkout review. No order or payment is created. */
+publicMenuRouter.post("/restaurants/:slug/menu/cart/:action",createIpRateLimiter(40),route(async(req,res)=>{
+ const action=req.params.action;
+ if(action!=="quote"&&action!=="review")fail(404,"NOT_FOUND","Unknown cart action.");
+ if(action==="review"){
+  const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
+  if(!session)fail(401,"UNAUTHENTICATED","Customer sign in required.");
+  const id=session.user.id;
+  const [customers,members,admins,issued]=await Promise.all([
+   db.select({id:customerIdentity.userId}).from(customerIdentity).where(eq(customerIdentity.userId,id)).limit(1),
+   db.select({id:tenantMembership.userId}).from(tenantMembership).where(eq(tenantMembership.userId,id)).limit(1),
+   db.select({id:platformAdmin.userId}).from(platformAdmin).where(eq(platformAdmin.userId,id)).limit(1),
+   db.select({id:provisionedAccount.userId}).from(provisionedAccount).where(eq(provisionedAccount.userId,id)).limit(1)
+  ]);
+  if(!session.user.emailVerified||!customers.length||members.length||admins.length||issued.length)fail(403,"CUSTOMER_ACCESS_DENIED","Verified customer account required.");
+ }
+ const body=bodyObject(req);
+ if(Object.keys(body).some(k=>k!=="lines")||!Array.isArray(body.lines)||body.lines.length<1||body.lines.length>CART_LIMIT)fail(400,"INVALID_CART","Invalid cart.");
+ for(const line of body.lines){
+  if(!isRecord(line)||Object.keys(line).some(k=>!["itemId","itemVersion","quantity","note","selections"].includes(k))||!Array.isArray(line.selections)||line.selections.some(g=>!isRecord(g)||Object.keys(g).some(k=>!["groupId","version","optionIds"].includes(k))))fail(400,"INVALID_CART","Only item identifiers, revisions, quantities, notes and selections are accepted.");
+ }
+ const parsed=parseOrder({idempotencyKey:"read-only-quote",lines:body.lines});
+ const s=await scope(req.params.slug);if(!s)fail(404,"NOT_FOUND","Restaurant unavailable.");
+ const priced=await db.transaction(async tx=>{
+  await tx.execute(sql`SET LOCAL statement_timeout = '8000ms'`);
+  await tx.execute(sql`SELECT id FROM tenants WHERE id=${s.tenantId} FOR SHARE`);
+  await tx.execute(sql`SELECT tenant_id FROM restaurant_public_profiles WHERE tenant_id=${s.tenantId} FOR SHARE`);
+  const [row]=await tx.select({id:tenant.id}).from(tenant).innerJoin(restaurantPublicProfile,eq(restaurantPublicProfile.tenantId,tenant.id)).where(and(eq(tenant.id,s.tenantId),inArray(tenant.status,["active","trial"]),eq(restaurantPublicProfile.published,true))).limit(1);
+  if(!row)fail(404,"NOT_FOUND","Restaurant unavailable.");
+  const result=await priceLines(tx,s,parsed.lines);
+  if(result.lines.some(l=>l.unitPriceMinor<0||l.lineTotalMinor<0)||result.subtotal<0)fail(409,"PRICE_CHANGED","Invalid current menu price.");
+  return result;
+ });
+ res.setHeader("Cache-Control","no-store");
+ res.json({currency:"AFN",subtotalMinor:priced.subtotal,lines:priced.lines,checkedAt:new Date().toISOString(),checkoutReviewed:action==="review",orderCreated:false});
 }));
