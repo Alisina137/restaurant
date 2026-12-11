@@ -758,6 +758,10 @@ export const restaurantPublicProfile=pgTable("restaurant_public_profiles",{
  published:boolean("published").notNull().default(false),
  featured:boolean("featured").notNull().default(false),
  onlineOrdersEnabled:boolean("online_orders_enabled").notNull().default(false),
+ pickupEnabled:boolean("pickup_enabled").notNull().default(false),deliveryEnabled:boolean("delivery_enabled").notNull().default(false),
+ deliveryFeeMinor:integer("delivery_fee_minor").notNull().default(0),deliveryMinimumMinor:integer("delivery_minimum_minor").notNull().default(0),
+ deliveryAreas:jsonb("delivery_areas").$type<string[]>().notNull().default([]),pickupInstructions:text("pickup_instructions").notNull().default(""),
+ fulfillmentVersion:integer("fulfillment_version").notNull().default(1),
  province:text("province").notNull().default(""),
  city:text("city").notNull().default(""),
  address:text("address").notNull().default(""),
@@ -775,10 +779,14 @@ export const onlineOrder=pgTable("online_orders",{
  status:text("status").$type<"submitted"|"accepted"|"rejected"|"cancelled">().notNull().default("submitted"),
  version:integer("version").notNull().default(1),currency:text("currency").notNull().default("AFN"),
  subtotalMinor:integer("subtotal_minor").notNull(),lines:jsonb("lines").$type<import("@dineflow/shared").CustomerCartQuote["lines"]>().notNull(),
+ fulfillmentMethod:text("fulfillment_method").$type<import("@dineflow/shared").FulfillmentMethod|"legacy">().notNull().default("legacy"),
+ fulfillmentStatus:text("fulfillment_status").$type<import("@dineflow/shared").FulfillmentStatus>().notNull().default("pending"),
+ deliveryFeeMinor:integer("delivery_fee_minor").notNull().default(0),totalMinor:integer("total_minor").notNull(),
+ fulfillmentDetails:jsonb("fulfillment_details").$type<Partial<import("@dineflow/shared").FulfillmentDetails>>().notNull().default({}),
  createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),updatedAt:timestamp("updated_at",{withTimezone:true}).notNull().defaultNow()
-},t=>[uniqueIndex("online_orders_customer_idem_idx").on(t.customerId,t.requestKey),index("online_orders_customer_recent_idx").on(t.customerId,t.createdAt,t.id),index("online_orders_restaurant_queue_idx").on(t.tenantId,t.status,t.createdAt,t.id)]);
+},t=>[uniqueIndex("online_orders_customer_idem_idx").on(t.customerId,t.requestKey),index("online_orders_customer_recent_idx").on(t.customerId,t.createdAt,t.id),index("online_orders_restaurant_queue_idx").on(t.tenantId,t.status,t.createdAt,t.id),index("online_orders_fulfillment_queue_idx").on(t.tenantId,t.fulfillmentStatus,t.createdAt)]);
 export const onlineOrderEvent=pgTable("online_order_events",{
  id:text("id").primaryKey(),orderId:text("order_id").notNull().references(()=>onlineOrder.id),
- actorId:text("actor_id").notNull().references(()=>user.id),status:text("status").notNull(),
+ actorId:text("actor_id").notNull().references(()=>user.id),status:text("status").notNull(),fulfillmentStatus:text("fulfillment_status"),
  createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
 },t=>[index("online_order_events_order_idx").on(t.orderId,t.createdAt)]);
