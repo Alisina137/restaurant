@@ -318,3 +318,11 @@ Ensure `apps/api/.env`, `apps/web/.env.local`, `apps/mobile/.env` exist and cont
 - Public API reads the current published catalog for the opted-in active restaurant only. Published category and item checks, tenant and location scoping, active modifier options, image proxy through configured persistent storage; no private SKUs, internal notes or storage keys.
 - Sold-out items are visible with an explicit label. No ordering or cart mutations are introduced before Phase 49. Existing staff/QR workflows stay unchanged.
 - No schema migration required: existing catalog and public profile tables suffice. Phase 48 disposable integration suite checks visibility, paging, search, prices, modifiers, media and isolation. Release requires terminal main CI and matching Render deployments; EAS authenticated publication/device verification remains operator-side.
+
+
+## Phase 49 — Shopping Cart and Checkout Review
+- 49A/B: shared bounded cart contract, versioned menu and modifier selections, duplicate-line merging, quantities and item notes.
+- 49C/D: read-only server pricing and customer-only checkout review; reuse existing transactional order-pricing rules, reject stale versions, unavailable dishes, invalid options and cross-tenant data. Return authoritative food subtotal in AFN. No client prices are accepted.
+- 49E/F/G/H: web and Android item configuration, independent per-restaurant saved carts, quantity/remove/clear actions, current-price validation and verified checkout review. Web login returns to the restaurant cart; native uses the account route and back navigation.
+- 49I: shared English/Dari/Pashto text, responsive controls, isolated route state, SecureStore chunks for Android and browser-local cart persistence. Cart notes are device-local until read-only validation; carts are not cross-device synchronized.
+- 49J: shared unit tests and expanded disposable API integration suite check price, version, modifier and role enforcement, cart bounds and absence of created orders. No database or native dependency changes. Final release requires terminal main CI and matching Render deployments. Order creation and payment/fulfillment are intentionally not activated; they belong to later phases.
