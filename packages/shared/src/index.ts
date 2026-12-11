@@ -118,3 +118,5 @@ export * from "./public-menu";
 export * from "./customer-cart";
 
 export * from "./online-orders";
+
+export * from "./fulfillment";
