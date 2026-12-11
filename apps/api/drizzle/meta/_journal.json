@@ -162,6 +162,13 @@
       "when": 1796963000000,
       "tag": "0022_online_fulfillment",
       "breakpoints": false
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796964000000,
+      "tag": "0023_table_reservations",
+      "breakpoints": false
     }
   ]
 }

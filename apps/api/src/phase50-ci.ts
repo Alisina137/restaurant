@@ -4,7 +4,7 @@ import {randomUUID} from "node:crypto";
 import {hashPassword} from "better-auth/crypto";
 import {and,eq,count,inArray} from "drizzle-orm";
 import {db,pool} from "./db";
-import {tenant,location,user,account,customerIdentity,restaurantPublicProfile,menuCategory,menuItem,onlineOrder,onlineOrderEvent,orderRound} from "./schema";
+import {tenant,location,user,account,customerIdentity,restaurantPublicProfile,menuCategory,menuItem,onlineOrder,onlineOrderEvent,orderRound,tableReservation,reservationEvent,diningTable,diningSection} from "./schema";
 import {legacyFixtureMode} from "./restaurant-provisioning-policy";
 import {emptyDirectoryProfile,type CustomerCartQuote,type OnlineOrder,type OnlineOrderPage,type OrderUpdates,orderTimeline} from "@dineflow/shared";
 if(!legacyFixtureMode())throw Error("Disposable CI database required");
@@ -21,6 +21,25 @@ async function main(){
  const [before]=await db.select({n:count()}).from(orderRound).where(eq(orderRound.tenantId,org.id));
  try{
   await db.insert(restaurantPublicProfile).values({tenantId:org.id,...fixtureProfile});
+  const reservationQueue="/api/tenant/reservations",reservationRequest="/api/customer/reservations/request/"+org.slug;
+  const [section]=await db.select().from(diningSection).where(eq(diningSection.locationId,loc.id)).limit(1);assert.ok(section);
+  const reservationTable="p53-"+item;
+  await db.insert(diningTable).values({id:reservationTable,tenantId:org.id,locationId:loc.id,sectionId:section.id,label:"P53 test table",seats:20});
+  const slot=new Date(Math.ceil((Date.now()+86400000+270*60000)/1800000)*1800000).toISOString();
+  const reservationInput={date:slot.slice(0,10),time:slot.slice(11,16),partySize:20,phone:"0701234567",note:"CI"};
+  assert.equal((await req(reservationRequest,"POST",reservationInput,a.cookie)).status,409);
+  assert.equal((await req(reservationQueue+"/settings","PUT",{enabled:true},waiter)).status,403);
+  assert.equal((await req(reservationQueue+"/settings","PUT",{enabled:true},owner)).status,200);
+  const requestResults=await Promise.all([req(reservationRequest,"POST",reservationInput,a.cookie),req(reservationRequest,"POST",reservationInput,a.cookie)]);
+  assert.deepEqual(requestResults.map(r=>r.status).sort(),[200,201]);const rr=await requestResults[0]!.json() as {id:string;version:number};
+  const secondRequest=await req(reservationRequest,"POST",reservationInput,b.cookie);assert.equal(secondRequest.status,201);const rr2=await secondRequest.json() as {id:string;version:number};
+  assert.equal((await req(reservationQueue+"/"+rr.id+"/status","POST",{version:1,status:"confirmed"},owner)).status,200);
+  assert.equal((await req(reservationQueue+"/"+rr2.id+"/status","POST",{version:1,status:"confirmed"},owner)).status,409);
+  assert.equal((await req("/api/customer/reservations/"+rr.id+"/status","POST",{version:2,status:"cancelled"},b.cookie)).status,404);
+  assert.equal((await req("/api/customer/reservations/"+rr.id+"/status","POST",{version:2,status:"cancelled"},a.cookie)).status,200);
+  assert.equal((await req(reservationQueue+"/"+rr2.id+"/status","POST",{version:1,status:"confirmed"},owner)).status,200);
+  assert.equal((await req(reservationQueue+"/settings","PUT",{enabled:false},owner)).status,200);
+  console.info("PASS P53: opt-in, idempotency, overlapping table protection, scoped cancellation.");
   await db.insert(menuCategory).values({id:category,tenantId:org.id,locationId:loc.id,nameFa:"آزمایش",published:true});
   await db.insert(menuItem).values({id:item,tenantId:org.id,locationId:loc.id,categoryId:category,nameFa:"غذا",nameEn:"Order test",priceMinor:10000,published:true});
   const line={itemId:item,itemVersion:1,quantity:2,note:"CI note",selections:[]},lines=[line];
@@ -90,6 +109,10 @@ async function main(){
   console.info("PASS P50: opt-in, signed review, exact prices, idempotent concurrent submission, history, roles, decisions, cancellation, audit and table-order isolation.");
  }finally{
   await db.transaction(async tx=>{
+   const reservations=await tx.select({id:tableReservation.id}).from(tableReservation).where(inArray(tableReservation.customerId,[a.id,b.id]));
+   if(reservations.length)await tx.delete(reservationEvent).where(inArray(reservationEvent.reservationId,reservations.map(x=>x.id)));
+   await tx.delete(tableReservation).where(inArray(tableReservation.customerId,[a.id,b.id]));
+   await tx.delete(diningTable).where(eq(diningTable.id,"p53-"+item));
    const rows=await tx.select({id:onlineOrder.id}).from(onlineOrder).where(inArray(onlineOrder.customerId,[a.id,b.id]));
    if(rows.length)await tx.delete(onlineOrderEvent).where(inArray(onlineOrderEvent.orderId,rows.map(x=>x.id)));
    await tx.delete(onlineOrder).where(inArray(onlineOrder.customerId,[a.id,b.id]));

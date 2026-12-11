@@ -758,6 +758,7 @@ export const restaurantPublicProfile=pgTable("restaurant_public_profiles",{
  published:boolean("published").notNull().default(false),
  featured:boolean("featured").notNull().default(false),
  onlineOrdersEnabled:boolean("online_orders_enabled").notNull().default(false),
+ reservationsEnabled:boolean("reservations_enabled").notNull().default(false),
  pickupEnabled:boolean("pickup_enabled").notNull().default(false),deliveryEnabled:boolean("delivery_enabled").notNull().default(false),
  deliveryFeeMinor:integer("delivery_fee_minor").notNull().default(0),deliveryMinimumMinor:integer("delivery_minimum_minor").notNull().default(0),
  deliveryAreas:jsonb("delivery_areas").$type<string[]>().notNull().default([]),pickupInstructions:text("pickup_instructions").notNull().default(""),
@@ -790,3 +791,11 @@ export const onlineOrderEvent=pgTable("online_order_events",{
  actorId:text("actor_id").notNull().references(()=>user.id),status:text("status").notNull(),fulfillmentStatus:text("fulfillment_status"),
  createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
 },t=>[index("online_order_events_order_idx").on(t.orderId,t.createdAt)]);
+
+export const tableReservation=pgTable("table_reservations",{
+ id:text("id").primaryKey(),tenantId:text("tenant_id").notNull().references(()=>tenant.id),locationId:text("location_id").notNull().references(()=>location.id),customerId:text("customer_id").notNull().references(()=>customerIdentity.userId),restaurantName:text("restaurant_name").notNull(),
+ startsAt:timestamp("starts_at",{withTimezone:true}).notNull(),endsAt:timestamp("ends_at",{withTimezone:true}).notNull(),partySize:integer("party_size").notNull(),phone:text("phone").notNull(),note:text("note").notNull().default(""),status:text("status").$type<import("@dineflow/shared").ReservationStatus>().notNull().default("requested"),version:integer("version").notNull().default(1),tableId:text("table_id").references(()=>diningTable.id),tableLabel:text("table_label"),createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),updatedAt:timestamp("updated_at",{withTimezone:true}).notNull().defaultNow()
+},t=>[uniqueIndex("reservations_customer_slot_idx").on(t.customerId,t.tenantId,t.startsAt),index("reservations_tenant_queue_idx").on(t.tenantId,t.startsAt,t.id),index("reservations_customer_queue_idx").on(t.customerId,t.startsAt,t.id),index("reservations_table_slot_idx").on(t.tableId,t.startsAt,t.endsAt).where(sql`${t.status}='confirmed'`)]);
+export const reservationEvent=pgTable("reservation_events",{
+ id:text("id").primaryKey(),reservationId:text("reservation_id").notNull().references(()=>tableReservation.id),actorId:text("actor_id").notNull().references(()=>user.id),status:text("status").notNull(),createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
+},t=>[index("reservation_events_reservation_idx").on(t.reservationId,t.createdAt)]);

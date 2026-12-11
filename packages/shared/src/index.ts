@@ -122,3 +122,5 @@ export * from "./online-orders";
 export * from "./fulfillment";
 
 export * from './order-tracking';
+
+export * from './reservations';

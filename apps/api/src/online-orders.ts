@@ -24,7 +24,7 @@ export async function verifiedCustomer(req:Request){
  if(!session.user.emailVerified||!customers.length||members.length||admins.length||issued.length)fail(403,"CUSTOMER_ACCESS_DENIED","Verified customer required.");
  return id;
 }
-async function staff(req:Request,ownerOnly=false){
+export async function staff(req:Request,ownerOnly=false){
  const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});if(!session)fail(401,"UNAUTHENTICATED","Sign in required.");
  const ctx=await contextFor(session.user);
  if(!ctx||ctx.needsActivation||!ctx.tenantId||!(ownerOnly?["owner"]:["owner","manager"]).includes(ctx.role))fail(403,"ACCESS_DENIED","Restaurant owner or manager required.");
