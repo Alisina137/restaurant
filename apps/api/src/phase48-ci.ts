@@ -1,16 +1,18 @@
 import "dotenv/config";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
-import {eq,inArray} from "drizzle-orm";
+import {and,eq,inArray,count} from "drizzle-orm";
 import sharp from "sharp";
 import {db,pool} from "./db";
-import {tenant,location,restaurantPublicProfile,menuCategory,menuItem,menuImage,menuItemGroup,menuModifierGroup,menuModifierOption} from "./schema";
+import {tenant,location,restaurantPublicProfile,menuCategory,menuItem,menuImage,menuItemGroup,menuModifierGroup,menuModifierOption,user,orderRound} from "./schema";
 import {legacyFixtureMode} from "./restaurant-provisioning-policy";
 import {storeMenuImage,removeMenuImage} from "./media-storage";
-import {emptyDirectoryProfile,type PublicMenu,type PublicMenuItem} from "@dineflow/shared";
+import {emptyDirectoryProfile,type PublicMenu,type PublicMenuItem,type CustomerCartQuote} from "@dineflow/shared";
 if(!legacyFixtureMode())throw new Error("Disposable CI database required");
 const root=process.env.E2E_API_URL??"http://localhost:4000";
 async function get(path:string){return fetch(root+path);}
+async function post(path:string,body:unknown,cookie?:string){return fetch(root+path,{method:"POST",headers:{"Content-Type":"application/json",Origin:"http://localhost:3000",...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(body)});}
+async function signIn(email:string,password:string){for(let i=0;i<6;i++){const r=await post("/api/auth/sign-in/email",{email,password});if(r.status===429){await new Promise(r=>setTimeout(r,11000));continue;}assert.equal(r.status,200);return r.headers.getSetCookie().map(x=>x.split(";")[0]).join("; ");}throw Error("Sign-in throttled");}
 const uid=()=>randomUUID();
 async function main(){
  const id=uid(),foreign=uid(),loc=uid(),foreignLoc=uid(),slug="p48-"+id.slice(0,12),otherSlug="p48-"+foreign.slice(0,12);
@@ -46,9 +48,31 @@ async function main(){
   const photo=await get(base+"/images/"+image);assert.equal(photo.status,200);assert.equal(photo.headers.get("content-type"),"image/webp");assert.deepEqual(Buffer.from(await photo.arrayBuffer()),imageBytes);
   for(const x of [hiddenImage,foreignImage])assert.equal((await get(base+"/images/"+x)).status,404);
   assert.equal((await get(other+"/images/"+image)).status,404);
-  await db.update(tenant).set({status:"suspended"}).where(eq(tenant.id,id));assert.equal((await get(base)).status,404);assert.equal((await get(base+"/items/"+item)).status,404);
+  // Phase 49: reuse the isolated public-menu fixtures and enforce the real order-pricing rules.
+  const quotePath=base+"/cart/quote",reviewPath=base+"/cart/review";
+  const selection={groupId:group,version:dish.groups[0]!.version,optionIds:[dish.groups[0]!.options[0]!.id]};
+  const line={itemId:item,itemVersion:dish.version,quantity:2,note:"No onions",selections:[selection]};
+  assert.equal((await post(quotePath,{lines:[line]})).status,409,"Corrupt foreign group attachment must fail closed");
+  await db.delete(menuItemGroup).where(and(eq(menuItemGroup.itemId,item),eq(menuItemGroup.groupId,foreignGroup)));
+  const quote=await post(quotePath,{lines:[line]});assert.equal(quote.status,200,await quote.clone().text());const priced=await quote.json() as CustomerCartQuote;
+  assert.equal(priced.subtotalMinor,30000);assert.equal(priced.lines[0]?.unitPriceMinor,15000);assert.equal(priced.checkoutReviewed,false);assert.equal(priced.orderCreated,false);
+  for(const body of [{lines:[]},{lines:[{...line,priceMinor:1}]},{lines:[{...line,quantity:0}]},{lines:[{...line,quantity:100}]},{lines:[{...line,selections:[{...selection,optionIds:[selection.optionIds[0],selection.optionIds[0]]}]}]},{lines:Array.from({length:21},()=>line)}])assert.equal((await post(quotePath,body)).status,400);
+  for(const changed of [{...line,itemVersion:line.itemVersion+1},{...line,selections:[]},{...line,selections:[{...selection,optionIds:["unknown"]}]},{...line,selections:[{...selection,version:selection.version+1}]},{...line,itemId:sold,selections:[]},{...line,itemId:foreignItem,selections:[]},{...line,itemId:draft,selections:[]}])assert.equal((await post(quotePath,{lines:[changed]})).status,409);
+  assert.equal((await post(other+"/cart/quote",{lines:[line]})).status,409);
+  assert.equal((await post(reviewPath,{lines:[line]})).status,401);
+  const staff=await signIn(process.env.DEMO_PLATFORM_EMAIL!,process.env.DEMO_PASSWORD!);
+  assert.equal((await post(reviewPath,{lines:[line]},staff)).status,403);
+  const email="p49-"+uid()+"@example.test",password="P49CustomerPassword!2026";
+  const registration=await post("/api/customer/register",{name:"Cart CI",email,username:"p49_"+uid().replace(/-/g,"").slice(0,20),password});assert.equal(registration.status,201);
+  await db.update(user).set({emailVerified:true}).where(eq(user.email,email));
+  const customer=await signIn(email,password),review=await post(reviewPath,{lines:[line]},customer);assert.equal(review.status,200,await review.clone().text());
+  const reviewed=await review.json() as CustomerCartQuote;assert.equal(reviewed.checkoutReviewed,true);assert.equal(reviewed.orderCreated,false);assert.equal(reviewed.subtotalMinor,30000);
+  const [orders]=await db.select({n:count()}).from(orderRound).where(eq(orderRound.tenantId,id));assert.equal(orders?.n,0);
+  await db.update(menuItem).set({priceMinor:13000,version:dish.version+1}).where(eq(menuItem.id,item));assert.equal((await post(quotePath,{lines:[line]})).status,409);
+  console.info("PASS P49: server-authoritative pricing, required selections, versions, quantity bounds, customer-only review, no order creation.");
+  await db.update(tenant).set({status:"suspended"}).where(eq(tenant.id,id));assert.equal((await get(base)).status,404);assert.equal((await get(base+"/items/"+item)).status,404);assert.equal((await post(quotePath,{lines:[line]})).status,404);
   await db.update(tenant).set({status:"active"}).where(eq(tenant.id,id));
-  await db.update(restaurantPublicProfile).set({published:false}).where(eq(restaurantPublicProfile.tenantId,id));assert.equal((await get(base+"/images/"+image)).status,404);
+  await db.update(restaurantPublicProfile).set({published:false}).where(eq(restaurantPublicProfile.tenantId,id));assert.equal((await get(base+"/images/"+image)).status,404);assert.equal((await post(quotePath,{lines:[line]})).status,404);
   console.info("PASS P48: public menu filtering, paging, prices, item options, media and strict tenant/publication isolation.");
  }finally{
   // Only these uniquely generated fixtures are removed in disposable CI.
