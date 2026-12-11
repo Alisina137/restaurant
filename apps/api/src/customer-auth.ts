@@ -7,6 +7,7 @@ import {auth} from "./auth";
 import {db} from "./db";
 import {account,customerIdentity,user,tenantMembership,platformAdmin,provisionedAccount} from "./schema";
 import {validateCustomerRegistration} from "./customer-auth-policy";
+import {publicWebURL} from "./email";
 import {createIpRateLimiter} from "./production-hardening";
 
 export const customerAuthRouter=Router();
@@ -26,7 +27,7 @@ customerAuthRouter.post("/register",createIpRateLimiter(5,60000),async(req,res)=
   res.status(e.code==="23505"||e.cause?.code==="23505"?409:503).json({code:"REGISTRATION_UNAVAILABLE"});return;
  }
  try{
-  await auth.api.sendVerificationEmail({body:{email:input.email}});
+  await auth.api.sendVerificationEmail({body:{email:input.email,callbackURL:publicWebURL("/customer")}});
   res.status(201).json({verificationRequired:true});
  }catch{
   // Account remains unverified and may use the existing resend-verification flow.
