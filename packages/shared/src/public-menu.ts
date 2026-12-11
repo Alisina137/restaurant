@@ -2,8 +2,8 @@ import type {Locale} from "./index";
 export type MenuName={nameFa:string;namePs:string;nameEn:string};
 export type PublicMenuCategory=MenuName&{id:string};
 export type PublicMenuOption=MenuName&{id:string;deltaMinor:number};
-export type PublicMenuGroup=MenuName&{id:string;minSelections:number;maxSelections:number;options:PublicMenuOption[]};
-export type PublicMenuItem=MenuName&{id:string;categoryId:string;description:string;allergens:string[];priceMinor:number;soldOut:boolean;preparationMinutes:number|null;imageId:string|null;groups:PublicMenuGroup[]};
+export type PublicMenuGroup=MenuName&{id:string;version:number;minSelections:number;maxSelections:number;options:PublicMenuOption[]};
+export type PublicMenuItem=MenuName&{id:string;version:number;categoryId:string;description:string;allergens:string[];priceMinor:number;soldOut:boolean;preparationMinutes:number|null;imageId:string|null;groups:PublicMenuGroup[]};
 export type PublicMenu={currency:"AFN";categories:PublicMenuCategory[];items:PublicMenuItem[];nextOffset:number|null};
 export function menuName(v:MenuName,l:Locale){return (l==="en"?v.nameEn:l==="ps-AF"?v.namePs:v.nameFa)||v.nameFa||v.nameEn||v.namePs;}
 export function menuPrice(minor:number,locale:Locale){return new Intl.NumberFormat(locale==="en"?"en-US":locale,{maximumFractionDigits:2}).format(minor/100)+" AFN";}
