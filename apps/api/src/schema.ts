@@ -1,5 +1,5 @@
 import { bigint, bigserial, boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import {isNull} from "drizzle-orm";
+import {isNull,sql} from "drizzle-orm";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(), name: text("name").notNull(), email: text("email").notNull().unique(),
@@ -54,6 +54,7 @@ export const provisionedAccount=pgTable("provisioned_accounts",{
  tenantId:text("tenant_id").notNull().references(()=>tenant.id),
  initialUsername:text("initial_username").notNull(),
  rotationRequired:boolean("rotation_required").notNull().default(true),
+ temporaryExpiresAt:timestamp("temporary_expires_at",{withTimezone:true}).notNull().default(sql`now() + interval '7 days'`),
  rotatedAt:timestamp("rotated_at",{withTimezone:true}),
  createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
 },table=>[index("provisioned_account_tenant_idx").on(table.tenantId)]);
