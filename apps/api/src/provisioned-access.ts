@@ -295,13 +295,16 @@ restaurantAccessRouter.post("/activate",endpoint(async(req,res)=>{
  * newly provisioned accounts MUST bind and rotate before accessing any business
  * API. Attach this middleware BEFORE all business route mounts. */
 export async function enforceRestaurantSession(req:Request,res:Response,next:NextFunction){
- if(req.path==="/context"||req.path==="/restaurant-access/bind"||
-  req.path==="/restaurant-access/activate"||req.path.startsWith("/health")){next();return;}
+ if(req.path==="/health"||req.path==="/health/ready"){next();return;}
  try{
   const caller=await identity(req);
   if(!caller){next();return;}
   const [customer]=await db.select().from(customerIdentity).where(eq(customerIdentity.userId,caller.user.id)).limit(1);
-  if(customer&&!req.path.startsWith("/guest/")){failure(res,403,"CUSTOMER_ACCESS_DENIED","Use the customer workspace.");return;}
+  if(customer){
+   if(req.path.startsWith("/guest/")&&!req.path.startsWith("/guest/staff/")){next();return;}
+   failure(res,403,"CUSTOMER_ACCESS_DENIED","Use the customer workspace.");return;
+  }
+  if(req.path==="/context"||req.path==="/restaurant-access/bind"||req.path==="/restaurant-access/activate"){next();return;}
   const [issued]=await db.select().from(provisionedAccount)
    .where(eq(provisionedAccount.userId,caller.user.id)).limit(1);
   // Preserve historical disposable CI fixtures; in any real deployment,
