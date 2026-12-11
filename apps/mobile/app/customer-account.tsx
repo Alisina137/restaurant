@@ -42,7 +42,7 @@ export default function CustomerAccount(){
    if(result.error)throw new Error("VERIFY_FAILED");setNotice(c.verify);
   }catch{setError(c.error);}finally{lock.current=false;setBusy(false);}
  }
- async function leave(){try{await authClient.signOut();setPerson(null);router.replace("/sign-in");}catch{setError(c.error);}}
+ async function leave(){try{await authClient.signOut();setPerson(null);router.replace("/");}catch{setError(c.error);}}
  const field=(label:string,value:string,change:(v:string)=>void,secret=false,mail=false)=><View>
   <Text style={[styles.label,{textAlign:rtl?"right":"left"}]}>{label}</Text>
   <TextInput accessibilityLabel={label} style={styles.input} value={value} onChangeText={change}
