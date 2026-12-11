@@ -26,7 +26,7 @@ async function main(){
   const line={itemId:item,itemVersion:1,quantity:2,note:"CI note",selections:[]},lines=[line];
   const fulfillment={method:"pickup",phone:"0701234567",area:"",address:""};
   async function review(input=fulfillment){const r=await req(base,"POST",{lines,fulfillment:input},a.cookie);assert.equal(r.status,200,await r.clone().text());return r.json() as Promise<CustomerCartQuote>;}
-  const disabled=await review();assert.equal(disabled.ordersEnabled,false);assert.equal(disabled.orderToken,undefined);
+  const disabledResponse=await req(base,"POST",{lines},a.cookie);assert.equal(disabledResponse.status,200);const disabled=await disabledResponse.json() as CustomerCartQuote;assert.equal(disabled.ordersEnabled,false);assert.equal(disabled.orderToken,undefined);
   assert.equal((await req(queue+"/settings","PUT",{enabled:true},waiter)).status,403);
   assert.equal((await req(queue+"/settings","PUT",{enabled:true},owner)).status,200);
   const settings={pickupEnabled:true,deliveryEnabled:true,deliveryFeeMinor:5000,deliveryMinimumMinor:10000,deliveryAreas:["Kabul center"],pickupInstructions:"Collect at counter",fulfillmentVersion:1};
