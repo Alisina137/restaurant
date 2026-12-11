@@ -12,10 +12,10 @@ export function useCustomerCart(slug:string){
  function change(next:CustomerCartEntry[]){if(!ready)return;setEntries(next);try{localStorage.setItem(key,JSON.stringify(next));setStorageError(false);}catch{setStorageError(true);}}
  return {entries:ready?entries:[],ready,storageError,change};
 }
-export function DishCartForm({item,locale,entries,onChange,onCart}:{item:PublicMenuItem;locale:Locale;entries:CustomerCartEntry[];onChange:(next:CustomerCartEntry[])=>void;onCart:()=>void}){
+export function DishCartForm({slug,item,locale,entries,onChange,onCart}:{slug:string;item:PublicMenuItem;locale:Locale;entries:CustomerCartEntry[];onChange:(next:CustomerCartEntry[])=>void;onCart:()=>void}){
  const c=cartCopy(locale),[selected,setSelected]=useState<Record<string,string[]>>({}),[quantity,setQuantity]=useState(1),[note,setNote]=useState(""),[error,setError]=useState(false);
  const entry=makeCartEntry(item,selected,quantity,note);
- function add(){if(!entry)return;const next=addCartEntry(entries,entry);if(!next){setError(true);return;}onChange(next);onCart();}
+ function add(){if(!entry)return;try{if(localStorage.getItem("dineflow.online-pending.v1."+slug)){onCart();return;}}catch{setError(true);return;}const next=addCartEntry(entries,entry);if(!next){setError(true);return;}onChange(next);onCart();}
  return <div className="customer-cart-form">{item.groups.map(g=><fieldset key={g.id}><legend>{menuName(g,locale)} ({g.minSelections}–{g.maxSelections})</legend>{g.options.map(o=><label key={o.id} className="cart-choice"><input type="checkbox" checked={(selected[g.id]??[]).includes(o.id)} onChange={()=>setSelected(s=>selectCartOption(s,g,o.id))}/><span>{menuName(o,locale)} · <bdi>{menuPrice(o.deltaMinor,locale)}</bdi></span></label>)}</fieldset>)}
  <label>{c.quantity}<input type="number" min={1} max={99} value={quantity} onChange={e=>setQuantity(Number(e.target.value))}/></label><label>{c.note}<textarea maxLength={250} value={note} onChange={e=>setNote(e.target.value)}/></label>
  {error&&<p role="alert">{c.limit}</p>}
@@ -26,12 +26,13 @@ export function CustomerCartPanel({slug,locale,entries,onChange,onBack,storageEr
  const o=onlineOrderCopy(locale),pendingKey="dineflow.online-pending.v1."+slug;
  const [pending,setPending]=useState(""),[pendingReady,setPendingReady]=useState(false),[receipt,setReceipt]=useState<OnlineOrder|null>(null),[orderError,setOrderError]=useState(""),[sending,setSending]=useState(false);
  const submitLock=useRef(false);
- useEffect(()=>{try{setPending(localStorage.getItem(pendingKey)??"");setPendingReady(true);}catch{setOrderError(o.error);}},[pendingKey]);
+ useEffect(()=>{const read=()=>{try{setPending(localStorage.getItem(pendingKey)??"");setPendingReady(true);}catch{setOrderError(o.error);}};read();window.addEventListener("storage",read);return()=>window.removeEventListener("storage",read);},[pendingKey]);
  async function submit(){
-  const token=pending||quote?.orderToken;if(!token||submitLock.current||!pendingReady)return;
+  if(submitLock.current||!pendingReady)return;
+  let token:string|undefined;try{token=localStorage.getItem(pendingKey)||pending||quote?.orderToken;}catch{setOrderError(o.error);return;}if(!token)return;
   submitLock.current=true;setSending(true);setOrderError("");
   try{
-   if(!pending){localStorage.setItem(pendingKey,token);setPending(token);}
+   localStorage.setItem(pendingKey,token);setPending(token);
    const r=await api("/api/customer/orders/submit/"+encodeURIComponent(slug),{method:"POST",body:JSON.stringify({token,lines:entries.map(e=>e.line)})});
    setReceipt(await r.json() as OnlineOrder);
   }catch(e){
@@ -40,7 +41,7 @@ export function CustomerCartPanel({slug,locale,entries,onChange,onBack,storageEr
    else setOrderError(o.uncertain);
   }finally{submitLock.current=false;setSending(false);}
  }
- function acknowledge(){if(!receipt)return;onChange([]);try{localStorage.removeItem(pendingKey);setPending("");setReceipt(null);setQuote(null);}catch{setOrderError(o.error);}}
+ function acknowledge(){if(!receipt)return;try{if(localStorage.getItem(pendingKey)!==pending){setOrderError(o.uncertain);return;}onChange([]);localStorage.removeItem(pendingKey);setPending("");setReceipt(null);setQuote(null);}catch{setOrderError(o.error);}}
  const seq=useRef(0);
  const fingerprint=JSON.stringify(entries);
  useEffect(()=>{seq.current++;setQuote(null);setError("");setLogin(false);setBusy(false);return()=>{seq.current++;};},[slug,fingerprint]);
@@ -54,7 +55,7 @@ export function CustomerCartPanel({slug,locale,entries,onChange,onBack,storageEr
  {entries.map((e,i)=><article key={cartKey(e)+i} className="cart-line"><div><h3>{menuName(e.name,locale)}</h3>{e.optionNames.map((o,j)=><small key={j}>{menuName(o,locale)} · </small>)}{e.line.note&&<p>{e.line.note}</p>}<p><bdi>{menuPrice((quote?.lines[i]?.lineTotalMinor??e.unitMinor*e.line.quantity),locale)}</bdi></p></div><div className="cart-actions"><label>{c.quantity}<input disabled={!!pending||!pendingReady||sending} aria-label={c.quantity} type="number" min={1} max={99} value={e.line.quantity} onChange={ev=>{const quantity=Number(ev.target.value);if(Number.isInteger(quantity)&&quantity>=1&&quantity<=99)onChange(entries.map((x,j)=>j===i?{...x,line:{...x.line,quantity}}:x));}}/></label><button disabled={!!pending||!pendingReady||sending} onClick={()=>onChange(entries.filter((_,j)=>j!==i))}>{c.remove}</button></div></article>)}
  <p><strong>{quote?c.total:c.subtotal}: <bdi>{menuPrice(quote?.subtotalMinor??total,locale)}</bdi></strong></p>
  {quote&&<p role="status">{quote.checkoutReviewed?c.review:c.verified} · {new Date(quote.checkedAt).toLocaleTimeString()}</p>}{error&&<p role="alert">{error}</p>}{login&&<p><Link href={"/customer?restaurant="+encodeURIComponent(slug)}>{c.account}</Link></p>}
- <div className="cart-actions"><button disabled={busy||!!pending||!pendingReady||sending} onClick={()=>void check(false)}>{busy?c.busy:c.quote}</button><button disabled={busy} onClick={()=>void check(true)}>{c.review}</button><button disabled={busy||!!pending||!pendingReady||sending} onClick={()=>onChange([])}>{c.clear}</button></div>
+ <div className="cart-actions"><button disabled={busy||!!pending||!pendingReady||sending} onClick={()=>void check(false)}>{busy?c.busy:c.quote}</button><button disabled={busy||!!pending||!pendingReady||sending} onClick={()=>void check(true)}>{c.review}</button><button disabled={busy||!!pending||!pendingReady||sending} onClick={()=>onChange([])}>{c.clear}</button></div>
  {quote?.checkoutReviewed&&!pending&&!receipt&&<div>{quote.orderToken?<><p>{o.confirm}</p><button disabled={sending||!pendingReady} onClick={()=>void submit()}>{o.submit}</button></>:<p>{o.unavailable}</p>}</div>}
  </>}<p>{o.pending}</p></section>;
 }
