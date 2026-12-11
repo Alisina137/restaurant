@@ -28,7 +28,9 @@ for(const x of [
  'scope','scopedUsername(', 'randomBytes(24).toString("base64url")',
  'await hashPassword(temporaryPassword)',
  'emailVerified:true','rotationRequired:true',
- 'auth.api.changePassword','currentPassword,newPassword,revokeOtherSessions:true',
+ 'verifyPassword({hash:credential.password,password:currentPassword})','await hashPassword(newPassword)',
+ 'await tx.delete(session).where(eq(session.userId,caller.user.id))',
+ 'FOR UPDATE','await tx.update(account)',
  'rotationRequired:false','eq(tenantMembership.status,"active")',
  'eq(restaurantSession.sessionId,caller.session.id)',
  'if(issued?.rotationRequired)', 'failure(res,428,'
