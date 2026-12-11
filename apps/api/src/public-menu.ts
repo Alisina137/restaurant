@@ -6,7 +6,7 @@ import {loadMenuImage} from "./media-storage";
 import {createIpRateLimiter} from "./production-hardening";
 import type {PublicMenu,PublicMenuItem,PublicMenuGroup} from "@dineflow/shared";
 export const publicMenuRouter=Router();
-publicMenuRouter.use(createIpRateLimiter(240));
+publicMenuRouter.use("/restaurants/:slug/menu",createIpRateLimiter(240));
 function endpoint(fn:(req:Request,res:Response)=>Promise<void>){return (req:Request,res:Response)=>{void fn(req,res).catch(()=>{if(!res.headersSent)res.status(503).json({code:"PUBLIC_MENU_UNAVAILABLE"});});};}
 export function parseMenuQuery(q:Record<string,unknown>){
  const search=q.q??"",category=q.category??"",available=q.available??"false",offset=q.offset??"0",limit=q.limit??"24";
