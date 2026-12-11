@@ -8,25 +8,27 @@ import {theme} from "./theme";
 
 // One restaurant per key. Split storage into small chunks to stay within native value limits.
 // An interrupted save is rejected rather than loading a partial cart.
-const CHUNK=1500,MAX_CHUNKS=200;
+const CHUNK=450,MAX_CHUNKS=200;
+const pendingWrites=new Map<string,Promise<void>>();
 export function useCustomerCart(slug:string){
  const key="dineflow-cart-v1."+slug;
- const [entries,setEntries]=useState<CustomerCartEntry[]>([]),[ready,setReady]=useState(false),[storageError,setStorageError]=useState(false);
- const queue=useRef(Promise.resolve());
- useEffect(()=>{let alive=true;setReady(false);void (async()=>{try{
+ const [entries,setEntries]=useState<CustomerCartEntry[]>([]),[loadedKey,setLoadedKey]=useState(""),[storageError,setStorageError]=useState(false);
+ const ready=loadedKey===key;
+ useEffect(()=>{let alive=true;void (async()=>{try{
+  await pendingWrites.get(key)?.catch(()=>{});
   const meta=await SecureStore.getItemAsync(key+".meta");let cart:CustomerCartEntry[]=[];
   if(meta){const n=Number(meta);if(!Number.isInteger(n)||n<0||n>MAX_CHUNKS)throw Error("Invalid cart");const chunks=await Promise.all(Array.from({length:n},(_,i)=>SecureStore.getItemAsync(key+"."+i)));if(chunks.some(x=>x===null))throw Error("Incomplete cart");cart=readCart(chunks.join(""));}
   if(alive){setEntries(cart);setStorageError(false);}
- }catch{if(alive){setEntries([]);setStorageError(true);}}finally{if(alive)setReady(true);}})();return()=>{alive=false;};},[key]);
- function change(next:CustomerCartEntry[]){setEntries(next);queue.current=queue.current.catch(()=>{}).then(async()=>{
-  const raw=JSON.stringify(next),chunks:string[]=[];for(let i=0;i<raw.length;i+=CHUNK)chunks.push(raw.slice(i,i+CHUNK));if(chunks.length>MAX_CHUNKS)throw Error("Cart too large");
+ }catch{if(alive){setEntries([]);setStorageError(true);}}finally{if(alive)setLoadedKey(key);}})();return()=>{alive=false;};},[key]);
+ function change(next:CustomerCartEntry[]){if(!ready)return;setEntries(next);const task=(pendingWrites.get(key)??Promise.resolve()).catch(()=>{}).then(async()=>{
+  const raw=Array.from(JSON.stringify(next)),chunks:string[]=[];for(let i=0;i<raw.length;i+=CHUNK)chunks.push(raw.slice(i,i+CHUNK).join(""));if(chunks.length>MAX_CHUNKS)throw Error("Cart too large");
   const old=Number(await SecureStore.getItemAsync(key+".meta")??0);
   await SecureStore.deleteItemAsync(key+".meta");
   for(let i=0;i<chunks.length;i++)await SecureStore.setItemAsync(key+"."+i,chunks[i]!);
   for(let i=chunks.length;i<Math.min(old,MAX_CHUNKS);i++)await SecureStore.deleteItemAsync(key+"."+i);
   await SecureStore.setItemAsync(key+".meta",String(chunks.length));setStorageError(false);
- }).catch(()=>{setStorageError(true);});}
- return {entries,ready,storageError,change};
+ }).catch(()=>{setStorageError(true);});pendingWrites.set(key,task);void task.finally(()=>{if(pendingWrites.get(key)===task)pendingWrites.delete(key);});}
+ return {entries:ready?entries:[],ready,storageError,change};
 }
 function Button({label,action,disabled=false}:{label:string;action:()=>void;disabled?:boolean}){return <Pressable accessibilityRole="button" disabled={disabled} style={[s.button,disabled&&{opacity:.5}]} onPress={action}><Text style={s.buttonText}>{label}</Text></Pressable>;}
 export function DishCartForm({item,locale,entries,onChange,onCart}:{item:PublicMenuItem;locale:Locale;entries:CustomerCartEntry[];onChange:(next:CustomerCartEntry[])=>void;onCart:()=>void}){
@@ -48,7 +50,7 @@ export function CustomerCartPanel({slug,locale,entries,onChange,onBack,storageEr
  const subtotal=entries.reduce((n,e)=>n+e.unitMinor*e.line.quantity,0);
  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.screen}><Button label={c.back} action={onBack}/><Text style={s.title}>{c.cart}</Text>{storageError&&<Text style={s.error}>{c.storage}</Text>}{!entries.length?<Text style={s.text}>{c.empty}</Text>:<>
  {entries.map((e,i)=><View key={cartKey(e)+i} style={s.card}><Text style={s.heading}>{menuName(e.name,locale)}</Text>{e.optionNames.map((o,j)=><Text key={j} style={s.text}>{menuName(o,locale)}</Text>)}{!!e.line.note&&<Text style={s.text}>{e.line.note}</Text>}<Text style={s.heading}>{menuPrice(quote?.lines[i]?.lineTotalMinor??e.unitMinor*e.line.quantity,locale)}</Text><View style={s.row}><Button label="−" disabled={e.line.quantity<=1} action={()=>onChange(entries.map((x,j)=>j===i?{...x,line:{...x.line,quantity:x.line.quantity-1}}:x))}/><Text style={s.text}>{c.quantity}: {e.line.quantity}</Text><Button label="+" disabled={e.line.quantity>=99} action={()=>onChange(entries.map((x,j)=>j===i?{...x,line:{...x.line,quantity:x.line.quantity+1}}:x))}/><Button label={c.remove} action={()=>onChange(entries.filter((_,j)=>j!==i))}/></View></View>)}
- <Text style={s.heading}>{quote?c.total:c.subtotal}: {menuPrice(quote?.subtotalMinor??subtotal,locale)}</Text>{quote&&<Text style={s.text}>{c.verified} · {new Date(quote.checkedAt).toLocaleTimeString()}</Text>}{error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}{login&&<Button label={c.account} action={()=>router.push("/customer-account")}/>}
+ <Text style={s.heading}>{quote?c.total:c.subtotal}: {menuPrice(quote?.subtotalMinor??subtotal,locale)}</Text>{quote&&<Text style={s.text}>{quote.checkoutReviewed?c.review:c.verified} · {new Date(quote.checkedAt).toLocaleTimeString()}</Text>}{error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}{login&&<Button label={c.account} action={()=>router.push("/customer-account")}/>}
  {busy&&<ActivityIndicator color={theme.brand}/>}<Button label={c.quote} disabled={busy} action={()=>void check(false)}/><Button label={c.review} disabled={busy} action={()=>void check(true)}/><Button label={c.clear} disabled={busy} action={()=>onChange([])}/>
  </>}<Text style={s.text}>{c.pending}</Text></ScrollView>;
 }
