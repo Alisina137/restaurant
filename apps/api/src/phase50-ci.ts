@@ -24,16 +24,21 @@ async function main(){
   await db.insert(menuCategory).values({id:category,tenantId:org.id,locationId:loc.id,nameFa:"آزمایش",published:true});
   await db.insert(menuItem).values({id:item,tenantId:org.id,locationId:loc.id,categoryId:category,nameFa:"غذا",nameEn:"Order test",priceMinor:10000,published:true});
   const line={itemId:item,itemVersion:1,quantity:2,note:"CI note",selections:[]},lines=[line];
-  async function review(){const r=await req(base,"POST",{lines},a.cookie);assert.equal(r.status,200,await r.clone().text());return r.json() as Promise<CustomerCartQuote>;}
+  const fulfillment={method:"pickup",phone:"0701234567",area:"",address:""};
+  async function review(input=fulfillment){const r=await req(base,"POST",{lines,fulfillment:input},a.cookie);assert.equal(r.status,200,await r.clone().text());return r.json() as Promise<CustomerCartQuote>;}
   const disabled=await review();assert.equal(disabled.ordersEnabled,false);assert.equal(disabled.orderToken,undefined);
   assert.equal((await req(queue+"/settings","PUT",{enabled:true},waiter)).status,403);
   assert.equal((await req(queue+"/settings","PUT",{enabled:true},owner)).status,200);
+  const settings={pickupEnabled:true,deliveryEnabled:true,deliveryFeeMinor:5000,deliveryMinimumMinor:10000,deliveryAreas:["Kabul center"],pickupInstructions:"Collect at counter",fulfillmentVersion:1};
+  assert.equal((await req(queue+"/fulfillment-settings","PUT",settings,waiter)).status,403);
+  assert.equal((await req(queue+"/fulfillment-settings","PUT",settings,owner)).status,200);
+  assert.equal((await req(queue+"/fulfillment-settings","PUT",settings,owner)).status,409);
   const first=await review();assert.ok(first.orderToken);assert.equal(first.subtotalMinor,20000);
-  assert.equal((await req(submit,"POST",{token:first.orderToken,lines})).status,401);
-  assert.equal((await req(submit,"POST",{token:first.orderToken,lines},b.cookie)).status,403);
-  assert.equal((await req(submit,"POST",{token:first.orderToken+"x",lines},a.cookie)).status,400);
-  assert.equal((await req(submit,"POST",{token:first.orderToken,lines:[{...line,quantity:3}]},a.cookie)).status,409);
-  const duplicate=await Promise.all([req(submit,"POST",{token:first.orderToken,lines},a.cookie),req(submit,"POST",{token:first.orderToken,lines},a.cookie)]);
+  assert.equal((await req(submit,"POST",{token:first.orderToken,lines,fulfillment})).status,401);
+  assert.equal((await req(submit,"POST",{token:first.orderToken,lines,fulfillment},b.cookie)).status,403);
+  assert.equal((await req(submit,"POST",{token:first.orderToken+"x",lines,fulfillment},a.cookie)).status,400);
+  assert.equal((await req(submit,"POST",{token:first.orderToken,lines:[{...line,quantity:3}],fulfillment},a.cookie)).status,409);
+  const duplicate=await Promise.all([req(submit,"POST",{token:first.orderToken,lines,fulfillment},a.cookie),req(submit,"POST",{token:first.orderToken,lines,fulfillment},a.cookie)]);
   assert.deepEqual(duplicate.map(r=>r.status).sort(),[200,201]);const [one,two]=await Promise.all(duplicate.map(r=>r.json() as Promise<OnlineOrder>));assert.equal(one!.id,two!.id);assert.equal(one!.status,"submitted");assert.equal(one!.subtotalMinor,20000);
   const order=one!;const [n]=await db.select({n:count()}).from(onlineOrder).where(eq(onlineOrder.customerId,a.id));assert.equal(n?.n,1);
   const mine=await (await req("/api/customer/orders","GET",undefined,a.cookie)).json() as OnlineOrderPage;assert.equal(mine.orders[0]?.id,order.id);
@@ -46,13 +51,31 @@ async function main(){
   assert.equal((await req("/api/customer/orders/"+order.id+"/cancel","POST",{version:1},a.cookie)).status,409);
   assert.equal((await req(queue+"/"+order.id+"/decision","POST",{version:1,status:"rejected"},owner)).status,409);
   const retry=await req(submit,"POST",{token:first.orderToken,lines:[]},a.cookie);assert.equal(retry.status,200);assert.equal((await retry.json()).id,order.id);
+  assert.equal(order.fulfillmentMethod,"pickup");assert.equal(order.totalMinor,20000);assert.equal(order.deliveryFeeMinor,0);
+  assert.equal((await req(queue+"/"+order.id+"/fulfillment","POST",{version:2,status:"completed"},owner)).status,409);
+  assert.equal((await req(queue+"/"+order.id+"/fulfillment","POST",{version:2,status:"preparing"},owner)).status,200);
+  assert.equal((await req(queue+"/"+order.id+"/fulfillment","POST",{version:3,status:"ready"},owner)).status,200);
+  assert.equal((await req(queue+"/"+order.id+"/fulfillment","POST",{version:4,status:"out_for_delivery"},owner)).status,409);
+  assert.equal((await req(queue+"/"+order.id+"/fulfillment","POST",{version:4,status:"completed"},owner)).status,200);
+  const delivery={method:"delivery",phone:"0701234567",area:"Kabul center",address:"CI delivery address"};
+  assert.equal((await req(base,"POST",{lines,fulfillment:{...delivery,area:"Outside"}},a.cookie)).status,409);
+  assert.equal((await req(base,"POST",{lines,fulfillment:{...delivery,phone:"bad"}},a.cookie)).status,400);
+  const deliveryQuote=await review(delivery);assert.equal(deliveryQuote.fulfillment?.feeMinor,5000);assert.equal(deliveryQuote.fulfillment?.totalMinor,25000);assert.ok(deliveryQuote.orderToken);
+  assert.equal((await req(submit,"POST",{token:deliveryQuote.orderToken,lines,fulfillment:{...delivery,address:"Changed address"}},a.cookie)).status,409);
+  const deliveryResponse=await req(submit,"POST",{token:deliveryQuote.orderToken,lines,fulfillment:delivery},a.cookie);assert.equal(deliveryResponse.status,201);const deliveryOrder=await deliveryResponse.json() as OnlineOrder;
+  assert.equal(deliveryOrder.totalMinor,25000);assert.equal(deliveryOrder.fulfillmentDetails.address,delivery.address);
+  assert.equal((await req(queue+"/"+deliveryOrder.id+"/decision","POST",{version:1,status:"accepted"},owner)).status,200);
+  for(const [version,status] of [[2,"preparing"],[3,"ready"],[4,"out_for_delivery"],[5,"completed"]] as const)assert.equal((await req(queue+"/"+deliveryOrder.id+"/fulfillment","POST",{version,status},owner)).status,200);
+  const feeQuote=await review(delivery);assert.equal((await req(queue+"/fulfillment-settings","PUT",{...settings,fulfillmentVersion:2,deliveryFeeMinor:6000},owner)).status,200);
+  assert.equal((await req(submit,"POST",{token:feeQuote.orderToken,lines,fulfillment:delivery},a.cookie)).status,409);
   const second=await review();assert.ok(second.orderToken);
-  const created=await req(submit,"POST",{token:second.orderToken,lines},a.cookie);assert.equal(created.status,201);const next=await created.json() as OnlineOrder;
+  const created=await req(submit,"POST",{token:second.orderToken,lines,fulfillment},a.cookie);assert.equal(created.status,201);const next=await created.json() as OnlineOrder;
   assert.equal((await req("/api/customer/orders/"+next.id+"/cancel","POST",{version:1},a.cookie)).status,200);
-  const expired=await review();assert.ok(expired.orderToken);await db.update(menuItem).set({version:2,priceMinor:11000}).where(eq(menuItem.id,item));assert.equal((await req(submit,"POST",{token:expired.orderToken,lines},a.cookie)).status,409);
+  const expired=await review();assert.ok(expired.orderToken);await db.update(menuItem).set({version:2,priceMinor:11000}).where(eq(menuItem.id,item));assert.equal((await req(submit,"POST",{token:expired.orderToken,lines,fulfillment},a.cookie)).status,409);
   const [after]=await db.select({n:count()}).from(orderRound).where(eq(orderRound.tenantId,org.id));assert.equal(after?.n,before?.n);
-  const events=await db.select().from(onlineOrderEvent).where(inArray(onlineOrderEvent.orderId,[order.id,next.id]));assert.equal(events.length,4);
+  const events=await db.select().from(onlineOrderEvent).where(inArray(onlineOrderEvent.orderId,[order.id,next.id]));assert.equal(events.length,7);
   assert.equal((await req(queue+"/settings","PUT",{enabled:false},owner)).status,200);
+  console.info("PASS P51: pickup/delivery, fee revisions, delivery area checks, exact address binding and fulfillment transitions.");
   console.info("PASS P50: opt-in, signed review, exact prices, idempotent concurrent submission, history, roles, decisions, cancellation, audit and table-order isolation.");
  }finally{
   await db.transaction(async tx=>{
