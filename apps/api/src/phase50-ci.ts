@@ -24,7 +24,7 @@ async function main(){
   const reservationQueue="/api/tenant/reservations",reservationRequest="/api/customer/reservations/request/"+org.slug;
   const section={id:"p53-section-"+item};await db.insert(diningSection).values({id:section.id,tenantId:org.id,locationId:loc.id,name:"P53 fixture section"});
   const reservationTable="p53-"+item;
-  await db.insert(diningTable).values({id:reservationTable,tenantId:org.id,locationId:loc.id,sectionId:section.id,label:"P53 test table",seats:20});
+  await db.insert(diningTable).values({id:reservationTable,tenantId:org.id,locationId:loc.id,sectionId:section.id,label:"P53-CI",seats:20});
   const slot=new Date(Math.ceil((Date.now()+86400000+270*60000)/1800000)*1800000).toISOString();
   const reservationInput={date:slot.slice(0,10),time:slot.slice(11,16),partySize:20,phone:"0701234567",note:"CI"};
   assert.equal((await req(reservationRequest,"POST",reservationInput,a.cookie)).status,409);
