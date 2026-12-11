@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {ActivityIndicator,KeyboardAvoidingView,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from "react-native";
 import {router} from "expo-router";
-import {customerCopy,directoryCopy,direction} from "@dineflow/shared";
+import {customerCopy,directoryCopy,onlineOrderCopy,direction} from "@dineflow/shared";
 import {authClient} from "../src/auth-client";
 import {floorRequest,FloorRequestError} from "../src/floor-api";
 import {useLocale} from "../src/locale";
@@ -53,7 +53,7 @@ export default function CustomerAccount(){
    <Text style={styles.brand}>DineFlow</Text><Pressable onPress={()=>router.push("/restaurants")}><Text style={styles.link}>{directoryCopy(locale).title}</Text></Pressable>
    <View style={{flexDirection:rtl?"row-reverse":"row",gap:12}}>{(["fa-AF","ps-AF","en"] as const).map(l=><Pressable key={l} accessibilityRole="button" onPress={()=>changeLocale(l)}><Text style={styles.link}>{l==="en"?"English":l==="fa-AF"?"دری":"پښتو"}</Text></Pressable>)}</View>
    <Text style={[styles.title,{textAlign:rtl?"right":"left"}]}>{person?c.welcome:c.title}</Text>
-   {checking?<ActivityIndicator color={theme.brand}/>:person?<><Text style={styles.label}>{person.user.name}</Text><Text style={styles.label}>{person.user.email}</Text><Pressable style={styles.button} onPress={()=>void leave()}><Text style={styles.buttonText}>{c.logout}</Text></Pressable></>:<>
+   {checking?<ActivityIndicator color={theme.brand}/>:person?<><Pressable onPress={()=>router.push("/customer-orders")}><Text style={styles.link}>{onlineOrderCopy(locale).mine}</Text></Pressable><Text style={styles.label}>{person.user.name}</Text><Text style={styles.label}>{person.user.email}</Text><Pressable style={styles.button} onPress={()=>void leave()}><Text style={styles.buttonText}>{c.logout}</Text></Pressable></>:<>
     {mode==="register"&&<>{field(c.name,name,setName)}{field(c.username,username,setUsername)}</>}
     {field(c.email,email,setEmail,false,true)}{field(c.password,password,setPassword,true)}
     {mode==="register"&&field(c.confirm,repeat,setRepeat,true)}
