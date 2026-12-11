@@ -31,8 +31,9 @@ publicDirectoryRouter.get("/restaurants",endpoint(async(req,res)=>{
  res.json({restaurants:rows.slice(0,q.limit).map(publicRow),nextOffset:rows.length>q.limit?q.offset+q.limit:null});
 }));
 publicDirectoryRouter.get("/restaurants/:slug",endpoint(async(req,res)=>{
+ const slug=req.params.slug;if(typeof slug!=="string"||!slug){res.status(400).json({code:"INVALID_SLUG"});return;}
  const [row]=await db.select(projection).from(profile).innerJoin(tenant,eq(profile.tenantId,tenant.id))
- .where(and(active,eq(profile.published,true),eq(tenant.slug,req.params.slug))).limit(1);
+ .where(and(active,eq(profile.published,true),eq(tenant.slug,slug))).limit(1);
  if(!row){res.status(404).json({code:"NOT_FOUND"});return;}res.json(publicRow(row));
 }));
 async function owner(req:Request,res:Response){
@@ -64,12 +65,13 @@ ownerDirectoryRouter.put("/",endpoint(async(req,res)=>{
 }));
 export const featuredDirectoryRouter=Router();
 featuredDirectoryRouter.put("/:slug",endpoint(async(req,res)=>{
+ const slug=req.params.slug;if(typeof slug!=="string"||!slug){res.status(400).json({code:"INVALID_SLUG"});return;}
  const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
  if(!session){res.status(401).json({code:"UNAUTHENTICATED"});return;}
  const ctx=await contextFor(session.user);
  if(ctx?.role!=="platform_admin"){res.status(403).json({code:"ACCESS_DENIED"});return;}
  if(typeof req.body?.featured!=="boolean"||Object.keys(req.body).length!==1){res.status(400).json({code:"INVALID_FEATURE"});return;}
- const [row]=await db.select({tenantId:tenant.id}).from(tenant).innerJoin(profile,eq(profile.tenantId,tenant.id)).where(eq(tenant.slug,req.params.slug)).limit(1);
+ const [row]=await db.select({tenantId:tenant.id}).from(tenant).innerJoin(profile,eq(profile.tenantId,tenant.id)).where(eq(tenant.slug,slug)).limit(1);
  if(!row){res.status(404).json({code:"NOT_FOUND"});return;}
  const saved=await db.transaction(async tx=>{
   const [admin]=await tx.select().from(platformAdmin).where(eq(platformAdmin.userId,session.user.id)).limit(1);
