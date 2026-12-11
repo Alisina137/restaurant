@@ -8,6 +8,10 @@ export const user = pgTable("user", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
 });
+export const customerIdentity = pgTable("customer_identities", {
+ userId: text("user_id").primaryKey().references(() => user.id, {onDelete:"cascade"}),
+ createdAt: timestamp("created_at", {withTimezone:true}).notNull().defaultNow()
+});
 export const session = pgTable("session", {
   id: text("id").primaryKey(), expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   token: text("token").notNull().unique(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
