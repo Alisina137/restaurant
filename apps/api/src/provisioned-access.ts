@@ -1,6 +1,6 @@
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {fromNodeHeaders} from "better-auth/node";
-import {hashPassword,verifyPassword} from "better-auth/crypto";
+import {hashPassword} from "better-auth/crypto";
 import {restaurantLoginUsername} from "@dineflow/shared";
 import {and,eq} from "drizzle-orm";
 import {randomBytes,randomUUID} from "node:crypto";
