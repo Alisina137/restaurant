@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
-import {customerCopy,directoryCopy,direction} from "@dineflow/shared";
+import {customerCopy,directoryCopy,onlineOrderCopy,direction} from "@dineflow/shared";
 import {authClient} from "@/lib/auth-client";
 import {api} from "@/lib/context";
 import {AuthLanguage,PasswordField,useAuthLocale} from "@/components/ui/auth-ui";
