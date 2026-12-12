@@ -48,6 +48,10 @@ async function main(){
  assert.equal((await req("/api/mobile/context")).status,401);
  assert.equal((await req("/api/mobile/context","GET",undefined,platform)).status,403);
  assert.equal((await req("/api/mobile/context","GET",undefined,oldOwner)).status,403);
+ assert.equal((await req("/api/web/context")).status,401);
+ assert.equal((await req("/api/web/context","GET",undefined,platform)).status,200);
+ assert.equal((await req("/api/web/context","GET",undefined,oldOwner)).status,200);
+ assert.equal((await req("/api/restaurant-access/activation-context?surface=web")).status,401);
  const payload={name:"P45 Controlled Bistro",slug,city:"Kabul",
   locationName:"Central",ownerName:"New Account Owner",ownerUsername:"initial_owner"};
  assert.equal((await req("/api/platform/provisioning/restaurants","POST",payload)).status,401);
@@ -73,9 +77,15 @@ async function main(){
   await req("/api/context","GET",undefined,cookie),200);
  assert.equal(before.defaultRoute,"/activate-account");
  assert.equal(before.needsActivation,true);
+ assert.equal((await req("/api/web/context","GET",undefined,cookie)).status,428);
+ assert.equal((await req("/api/restaurant-access/activation-context?surface=web","GET",undefined,cookie)).status,428);
  const bound=await asJson<{bound:boolean;requiresActivation:boolean}>(
   await req("/api/restaurant-access/bind","POST",{restaurant:slug},cookie),200);
  assert.equal(bound.requiresActivation,true);
+ assert.equal((await req("/api/restaurant-access/activation-context?surface=mobile","GET",undefined,cookie)).status,403);
+ const ownerActivation=await asJson<{needsActivation:boolean;role:string}>(await req("/api/restaurant-access/activation-context?surface=web","GET",undefined,cookie),200);
+ assert.equal(ownerActivation.role,"owner");assert.equal(ownerActivation.needsActivation,true);
+ assert.equal((await req("/api/web/context","GET",undefined,cookie)).status,428);
  assert.equal((await req("/api/tenant/settings","GET",undefined,cookie)).status,428,
   "Bound session cannot work until BOTH temporary credentials rotate");
  assert.equal((await req("/api/restaurant-access/activate","POST",{
@@ -94,6 +104,10 @@ async function main(){
   "New login session must bind, even with a previously activated account");
  await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},ownerCookie),200);
  assert.equal((await req("/api/tenant/staff","GET",undefined,ownerCookie)).status,200);
+ const webResponse=await req("/api/web/context","GET",undefined,ownerCookie);
+ assert.equal(webResponse.headers.get("cache-control"),"no-store");
+ const webIdentity=await asJson<{role:string;tenantId:string}>(webResponse,200);
+ assert.equal(webIdentity.role,"owner");assert.equal(webIdentity.tenantId,initial.restaurant.id);
  // Owner alone issues staff; second tenant and staff must not create employee credentials.
  const employee={name:"Waiter Security Test",username:"initial_waiter",role:"waiter"};
  assert.equal((await req("/api/tenant/provisioning/employees","POST",employee,platform)).status,403);
@@ -109,6 +123,8 @@ async function main(){
  await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},waiter),200);
  assert.equal((await req("/api/tenant/staff","GET",undefined,waiter)).status,428);
  assert.equal((await req("/api/mobile/context","GET",undefined,waiter)).status,428);
+ assert.equal((await req("/api/restaurant-access/activation-context?surface=web","GET",undefined,waiter)).status,403);
+ assert.equal((await req("/api/restaurant-access/activation-context?surface=mobile","GET",undefined,waiter)).status,200);
  const [waiterBefore]=await db.select().from(user).where(eq(user.username,restaurantLoginUsername(slug,created.employee.username))).limit(1);
  assert.ok(waiterBefore);
  const expiredAt=new Date(Date.now()-1000);
@@ -125,6 +141,7 @@ async function main(){
  const activeWaiter=await loginName("waiter_work","P45secureWaiterNew123456!");
  assert.equal((await req("/api/mobile/context","GET",undefined,activeWaiter)).status,428);
  await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},activeWaiter),200);
+ assert.equal((await req("/api/web/context","GET",undefined,activeWaiter)).status,403);
  const mobile=await asJson<{role:string;user:{id:string}}>(await req("/api/mobile/context","GET",undefined,activeWaiter),200);
  assert.equal(mobile.role,"waiter");assert.equal(mobile.user.id,waiterBefore!.id);
  assert.equal((await req("/api/tenant/settings","GET",undefined,activeWaiter)).status,403,

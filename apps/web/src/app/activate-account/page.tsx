@@ -4,7 +4,7 @@ import {useRouter} from "next/navigation";
 import {ShieldCheck,KeyRound,UserRoundCheck} from "lucide-react";
 import {direction} from "@dineflow/shared";
 import {PasswordField,useAuthLocale,AuthLanguage} from "@/components/ui/auth-ui";
-import {api,getContext} from "@/lib/context";
+import {api,type WorkspaceContext} from "@/lib/context";
 import {authClient} from "@/lib/auth-client";
 
 export default function ActivateAccount(){
@@ -15,11 +15,12 @@ export default function ActivateAccount(){
  const pending=useRef(false);
  useEffect(()=>{
   let active=true;
-  void getContext().then(ctx=>{
+  setReady(false);
+  void api("/api/restaurant-access/activation-context?surface=web").then(r=>r.json() as Promise<WorkspaceContext>).then(ctx=>{
    if(!active)return;
    if(!ctx.needsActivation)router.replace(ctx.defaultRoute);
    else setReady(true);
-  }).catch(()=>router.replace("/login"));
+  }).catch(()=>{if(active)router.replace("/login");});
   return()=>{active=false;};
  },[router]);
  const label=(en:string,fa:string,ps:string)=>locale==="en"?en:locale==="ps-AF"?ps:fa;

@@ -130,3 +130,5 @@ export * from './reputation';
 export * from './customer-workspace';
 
 export * from "./mobile-access";
+
+export * from "./platform-access";

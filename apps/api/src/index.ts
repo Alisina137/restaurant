@@ -4,7 +4,7 @@ import cors from "cors";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { eq, and, sql, count, min, isNull } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { isLocale } from "@dineflow/shared";
+import { isLocale, allowsWorkspace } from "@dineflow/shared";
 import { auth } from "./auth";
 import { customerAuthRouter } from "./customer-auth";
 import {publicMenuRouter} from "./public-menu";
@@ -169,11 +169,20 @@ app.get("/api/health/operations",requireIdentity,async(req:AuthorizedRequest,res
   res.status(503).json({code:"SERVICE_UNAVAILABLE",message:"Operations summary unavailable"});
  }
 });
-app.get("/api/context", requireIdentity, (req: AuthorizedRequest, res) => res.json(req.identity));
+app.get("/api/context", requireIdentity, (req: AuthorizedRequest, res) => {
+ res.setHeader("Cache-Control","no-store");res.json(req.identity);
+});
+/** Only verified, bound staff sessions may open the operational web shell. */
+app.get("/api/web/context", requireIdentity, (req: AuthorizedRequest, res) => {
+ res.setHeader("Cache-Control","no-store");const ctx=req.identity!;
+ if(!allowsWorkspace(ctx.role,"web","staff")){res.status(403).json({code:"WEB_ROLE_DENIED"});return;}
+ if(ctx.needsActivation){res.status(428).json({code:"ACTIVATION_REQUIRED"});return;}
+ res.json(ctx);
+});
 /** Mobile waiter access is checked after the existing bound-session middleware. */
 app.get("/api/mobile/context", requireIdentity, (req: AuthorizedRequest, res) => {
  res.setHeader("Cache-Control","no-store");const ctx=req.identity!;
- if(ctx.role!=="waiter"){res.status(403).json({code:"MOBILE_ROLE_DENIED"});return;}
+ if(ctx.role!=="waiter"||!allowsWorkspace(ctx.role,"mobile","staff")){res.status(403).json({code:"MOBILE_ROLE_DENIED"});return;}
  if(ctx.needsActivation){res.status(428).json({code:"ACTIVATION_REQUIRED"});return;}
  res.json({role:ctx.role,user:ctx.user,needsActivation:false});
 });

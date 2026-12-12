@@ -17,6 +17,11 @@ async function main(){
  const [loc]=await db.select().from(location).where(eq(location.tenantId,org.id)).orderBy(location.id).limit(1);assert.ok(loc);
  const category=uid(),item=uid(),base="/api/public/restaurants/"+org.slug+"/menu/cart/review",submit="/api/customer/orders/submit/"+org.slug,queue="/api/tenant/online-orders";
  const owner=await login(process.env.DEMO_OWNER_EMAIL!,process.env.DEMO_PASSWORD!),waiter=await login(process.env.DEMO_WAITER_EMAIL!,process.env.DEMO_PASSWORD!),a=await customer(),b=await customer();
+ assert.equal((await req("/api/web/context","GET",undefined,a.cookie)).status,403);
+ assert.equal((await req("/api/mobile/context","GET",undefined,a.cookie)).status,403);
+ assert.equal((await req("/api/customer/me","GET",undefined,a.cookie)).status,200);
+ assert.equal((await req("/api/customer/me","GET",undefined,owner)).status,403);
+ assert.equal((await req("/api/customer/me","GET",undefined,waiter)).status,403);
  const fixtureProfile={...emptyDirectoryProfile,published:true,province:"Kabul",city:"Kabul",address:"CI address"};
  const [before]=await db.select({n:count()}).from(orderRound).where(eq(orderRound.tenantId,org.id));
  try{

@@ -379,3 +379,11 @@ Ensure `apps/api/.env`, `apps/web/.env.local`, `apps/mobile/.env` exist and cont
 - Waiter tab and standalone route gates revalidate server identity at focus/foreground and fail closed on stale account, role, tenant binding or network error. Activation route is separately gated; existing server activation enforcement remains authoritative. Customer private gates retained.
 - New waiter-only /api/mobile/context runs after restaurant-bound session middleware; role and activation checks are server-side. Existing business APIs keep their per-role authorization. Mobile UI restrictions are not device attestation or a substitute for server authorization.
 - No schema migration or native dependency change. Main CI includes shared role matrix, source contracts and disposable provisioning HTTP regression. Render matching release and compatible Android OTA/device check required.
+
+
+## Phase 58 — Cross-platform integration and security
+- Central shared role/surface/audience matrix and account/tenant/role identity key; deny unknown and mismatched roles. The platform selector does not attest physical hardware; existing per-resource business authorization remains authoritative.
+- Server-verified web workspace context checks the existing restaurant-session firewall and first-login credential rotation. Waiters cannot enter web staff context; customer identities remain separate. General context retained for compatibility and bootstrap, with no-store response.
+- Web shell rejects stale or mismatched account responses, aborts superseded verification, rechecks on focus and visibility, clears private content on hide, and remounts the private workspace when user, restaurant or role changes. Sign-out errors are not treated as success.
+- Both activation screens require role-appropriate, bound, unexpired activation context; no password or role-changing API is weakened. Role and tenant restrictions are server-verified; the requested surface is not device attestation.
+- No schema migration or native dependency change. Shared tests, phase58 source contract, and expanded disposable provisioning HTTP tests verify the cross-platform rules. Full CI, matching Render release and Android OTA/device checks required.

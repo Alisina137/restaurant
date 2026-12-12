@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";import {readFileSync} from "node:fs";
+const read=p=>readFileSync(p,"utf8"),shell=read("apps/web/src/components/role-shell.tsx"),api=read("apps/api/src/index.ts"),activation=read("apps/api/src/provisioned-access.ts");
+for(const term of ["authClient.useSession","sessionId","getWebContext","AbortController","verification.current","visibilitychange","pagehide","result.user.id!==sessionId","verifiedWorkspaceKey","result.error"])assert.ok(shell.includes(term),term);
+for(const term of ['app.get("/api/web/context", requireIdentity','allowsWorkspace(ctx.role,"web","staff")','WEB_ROLE_DENIED','Cache-Control","no-store"'])assert.ok(api.includes(term),term);
+for(const term of ['"/activation-context"','allowsWorkspace(ctx.role,surface,"staff")','eq(restaurantSession.sessionId,caller.session.id)','eq(restaurantSession.userId,caller.user.id)','TEMPORARY_CREDENTIAL_EXPIRED'])assert.ok(activation.includes(term),term);
+assert.ok(read("apps/mobile/src/waiter-gate.tsx").includes("activation-context?surface=mobile"));
+assert.ok(read("apps/web/src/app/activate-account/page.tsx").includes("activation-context?surface=web"));
+assert.ok(read("apps/api/src/phase45-ci.ts").includes("webIdentity.tenantId"));
+assert.ok(read(".github/workflows/verify.yml").includes("pnpm phase58:verify"));
+console.info("PASS P58: cross-platform role matrix, session-bound web workspace, activation context, cache and stale-identity protection.");

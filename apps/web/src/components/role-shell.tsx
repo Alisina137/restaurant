@@ -1,15 +1,15 @@
 "use client";
 
-import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
 import {
   ChevronDown,ChevronLeft,ChevronRight,
   CircleUserRound,LogOut,Menu,PanelLeftClose,PanelLeftOpen,UtensilsCrossed,X
 } from "lucide-react";
-import {direction,t,directoryCopy,onlineOrderCopy,webAreaFor,type Locale,type WebArea} from "@dineflow/shared";
+import {direction,t,directoryCopy,onlineOrderCopy,webAreaFor,verifiedWorkspaceKey,type Locale,type WebArea} from "@dineflow/shared";
 import {authClient} from "@/lib/auth-client";
-import {ApiError,getContext,type WorkspaceContext} from "@/lib/context";
+import {ApiError,getWebContext,type WorkspaceContext} from "@/lib/context";
 import {WorkspaceProvider} from "./workspace-provider";
 import {activeNavLocation,getWorkspaceNavigation,navItemMatches} from "@/lib/workspace-navigation";
 
@@ -26,7 +26,12 @@ export function RoleShell({children}:{children:React.ReactNode}){
   const pathname=usePathname(),router=useRouter();
   const area=pathname.split("/")[1] as WebArea;
   const root=rootRoutes[area];
-  const [workspace,setWorkspace]=useState<WorkspaceContext|null>(null);
+  const {data:session,isPending:sessionPending,error:sessionError}=authClient.useSession();
+  const sessionId=session?.user.id??null;
+  const [storedWorkspace,setWorkspace]=useState<WorkspaceContext|null>(null);
+  const workspace=storedWorkspace?.user.id===sessionId?storedWorkspace:null;
+  const [revision,setRevision]=useState(0);
+  const verification=useRef(0);
   const [loadError,setLoadError]=useState("");
   const [pending,setPending]=useState(true);
   const [offline,setOffline]=useState(false);
@@ -50,20 +55,36 @@ export function RoleShell({children}:{children:React.ReactNode}){
     sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);
     return()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);};
   },[]);
-  const refresh=useCallback(async()=>{
-    setLoadError("");
-    try{
-      const result=await getContext();
-      if(result.needsActivation){router.replace("/activate-account");return;}
-      if(webAreaFor(result.role)!==area){router.replace(result.defaultRoute);return;}
-      setWorkspace(result);
-    }catch(error){
-      if(error instanceof ApiError&&error.status===401)router.replace("/login?expired=1");
-      else if(error instanceof ApiError&&error.status===403)setLoadError("NO_MEMBERSHIP");
-      else setLoadError("CONNECTION");
-    }finally{setPending(false);}
-  },[area,router]);
-  useEffect(()=>{void refresh();},[refresh]);
+  useEffect(()=>{
+    let active=true;let controller:AbortController|undefined;
+    function clear(){verification.current++;controller?.abort();setWorkspace(null);setPending(true);setLoadError("");}
+    async function verify(){
+      clear();const sequence=verification.current;
+      if(!active||sessionPending||document.visibilityState==="hidden")return;
+      if(!sessionId){if(sessionError){setLoadError("CONNECTION");setPending(false);}else router.replace("/login?expired=1");return;}
+      controller=new AbortController();
+      try{
+        const result=await getWebContext(controller.signal);
+        if(!active||sequence!==verification.current)return;
+        if(result.user.id!==sessionId){setLoadError("NO_MEMBERSHIP");return;}
+        if(result.needsActivation){router.replace("/activate-account");return;}
+        if(webAreaFor(result.role)!==area){router.replace(result.defaultRoute);return;}
+        setWorkspace(result);
+      }catch(error){
+        if(!active||sequence!==verification.current)return;
+        if(error instanceof ApiError){
+          if(error.status===401||error.code==="RESTAURANT_SELECTION_REQUIRED")router.replace("/login?expired=1");
+          else if(error.code==="ACTIVATION_REQUIRED")router.replace("/activate-account");
+          else if(error.code==="WEB_ROLE_DENIED")router.replace("/mobile-access");
+          else if(error.status===403)setLoadError("NO_MEMBERSHIP");
+          else setLoadError("CONNECTION");
+        }else setLoadError("CONNECTION");
+      }finally{if(active&&sequence===verification.current)setPending(false);}
+    }
+    const wake=()=>{if(document.visibilityState==="hidden")clear();else void verify();};
+    void verify();window.addEventListener("focus",wake);window.addEventListener("pageshow",wake);window.addEventListener("pagehide",clear);document.addEventListener("visibilitychange",wake);
+    return()=>{active=false;verification.current++;controller?.abort();window.removeEventListener("focus",wake);window.removeEventListener("pageshow",wake);window.removeEventListener("pagehide",clear);document.removeEventListener("visibilitychange",wake);};
+  },[area,router,sessionId,sessionPending,sessionError,revision]);
   useEffect(()=>{
     document.documentElement.dir=direction(locale);
     document.documentElement.lang=locale;
@@ -153,7 +174,7 @@ export function RoleShell({children}:{children:React.ReactNode}){
   async function signOut(){
     if(signingOut)return;
     setSigningOut(true);setSignOutError(false);
-    try{await authClient.signOut();router.replace("/login");}
+    try{const result=await authClient.signOut();if(result.error)throw Error("SIGNOUT_FAILED");verification.current++;setWorkspace(null);router.replace("/login");}
     catch{setSignOutError(true);}
     finally{setSigningOut(false);}
   }
@@ -267,13 +288,13 @@ export function RoleShell({children}:{children:React.ReactNode}){
           "شما آفلاین هستید. تغییرات ممکن است ذخیره نشوند؛ دوباره وصل شوید و صفحه را تازه کنید.",
           "انټرنېټ نشته. بدلونونه ښايي خوندي نه شي؛ بېرته ونښلئ او تازه کړئ.")}
       </div>}
-      <main className="workspace-main" id="main-content" tabIndex={-1} aria-busy={pending}>
-        {pending?<div className="shell-loading" aria-live="polite"><span className="spinner"/>{t(locale,"loading")}</div>:
+      <main className="workspace-main" id="main-content" tabIndex={-1} aria-busy={pending||sessionPending}>
+        {pending||sessionPending?<div className="shell-loading" aria-live="polite"><span className="spinner"/>{t(locale,"loading")}</div>:
         loadError?<section className="error-panel" role="alert">
           <h2>{t(locale,loadError==="NO_MEMBERSHIP"?"noMembership":"offline")}</h2>
-          <button className="button button-primary" onClick={()=>{setPending(true);void refresh();}}>{t(locale,"retry")}</button>
+          <button className="button button-primary" onClick={()=>setRevision(v=>v+1)}>{t(locale,"retry")}</button>
         </section>:
-        workspace?<WorkspaceProvider.Provider value={{workspace,setWorkspace}}>{children}</WorkspaceProvider.Provider>:null}
+        workspace?<WorkspaceProvider.Provider key={verifiedWorkspaceKey(workspace)} value={{workspace,setWorkspace}}>{children}</WorkspaceProvider.Provider>:null}
       </main>
     </div>
   </div>;

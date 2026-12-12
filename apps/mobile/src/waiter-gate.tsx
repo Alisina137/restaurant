@@ -14,7 +14,7 @@ export function WaiterGate({children,activation=false}:{children:ReactNode;activ
   async function verify(){
    const n=++sequence.current;setResult({id,state:"checking"});if(isPending)return;
    if(!id){setResult({id,state:"guest"});return;}
-   let state:MobileWaiterState;try{state=mobileWaiterState(id,await floorRequest<Context>(activation?"/api/context":"/api/mobile/context"));}
+   let state:MobileWaiterState;try{state=mobileWaiterState(id,await floorRequest<Context>(activation?"/api/restaurant-access/activation-context?surface=mobile":"/api/mobile/context"));}
    catch(e){state=mobileWaiterState(id,undefined,e instanceof FloorRequestError?e.status:undefined,e instanceof FloorRequestError?e.code:undefined);}
    if(active&&sequence.current===n)setResult({id,state});
   }

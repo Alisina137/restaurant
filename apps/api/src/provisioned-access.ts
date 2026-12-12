@@ -1,7 +1,7 @@
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {fromNodeHeaders} from "better-auth/node";
 import {hashPassword,verifyPassword} from "better-auth/crypto";
-import {restaurantLoginUsername} from "@dineflow/shared";
+import {restaurantLoginUsername,allowsWorkspace} from "@dineflow/shared";
 import {and,eq,sql} from "drizzle-orm";
 import {randomBytes,randomUUID} from "node:crypto";
 import {auth} from "./auth";
@@ -244,6 +244,23 @@ restaurantAccessRouter.post("/bind",endpoint(async(req,res)=>{
  });
  secureReply(res,{bound:true,requiresActivation:issued?.rotationRequired??false});
 }));
+// This narrowly scoped pre-activation context independently verifies the bound session.
+// Surface is a requested workspace, not proof of the client's physical device.
+restaurantAccessRouter.get("/activation-context",endpoint(async(req,res)=>{
+ const caller=await identity(req);
+ if(!caller){failure(res,401,"UNAUTHENTICATED","Sign in first.");return;}
+ const surface=req.query.surface;
+ if(surface!=="web"&&surface!=="mobile"){failure(res,400,"INVALID_SURFACE","Select a workspace.");return;}
+ const ctx=await contextFor({id:caller.user.id,name:caller.user.name,email:caller.user.email});
+ if(!ctx||!ctx.tenantId||!allowsWorkspace(ctx.role,surface,"staff")){
+  failure(res,403,"ACCESS_DENIED","Use the assigned workspace.");return;
+ }
+ const [bound]=await db.select().from(restaurantSession).where(and(eq(restaurantSession.sessionId,caller.session.id),eq(restaurantSession.userId,caller.user.id),eq(restaurantSession.tenantId,ctx.tenantId))).limit(1);
+ if(!bound){failure(res,428,"RESTAURANT_SELECTION_REQUIRED","Select your assigned restaurant first.");return;}
+ const [issued]=await db.select().from(provisionedAccount).where(eq(provisionedAccount.userId,caller.user.id)).limit(1);
+ if(issued?.rotationRequired&&issued.temporaryExpiresAt<=new Date()){failure(res,403,"TEMPORARY_CREDENTIAL_EXPIRED","Request new credentials.");return;}
+ secureReply(res,{role:ctx.role,user:ctx.user,needsActivation:ctx.needsActivation,defaultRoute:ctx.defaultRoute});
+}));
 restaurantAccessRouter.post("/activate",endpoint(async(req,res)=>{
  const caller=await identity(req);
  if(!caller){failure(res,401,"UNAUTHENTICATED","Sign in first.");return;}
@@ -307,7 +324,7 @@ export async function enforceRestaurantSession(req:Request,res:Response,next:Nex
    if(req.path.startsWith("/guest/")&&!req.path.startsWith("/guest/staff/")){next();return;}
    failure(res,403,"CUSTOMER_ACCESS_DENIED","Use the customer workspace.");return;
   }
-  if(req.path==="/context"||req.path==="/restaurant-access/bind"||req.path==="/restaurant-access/activate"){next();return;}
+  if(req.path==="/context"||req.path==="/restaurant-access/bind"||req.path==="/restaurant-access/activate"||req.path==="/restaurant-access/activation-context"){next();return;}
   const [issued]=await db.select().from(provisionedAccount)
    .where(eq(provisionedAccount.userId,caller.user.id)).limit(1);
   // Preserve historical disposable CI fixtures; in any real deployment,
