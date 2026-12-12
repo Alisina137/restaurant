@@ -1,3 +1,4 @@
+import {WaiterGate} from "../../src/waiter-gate";
 import {useCallback,useRef,useState} from "react";
 import {ActivityIndicator,Alert,AppState,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
@@ -16,7 +17,8 @@ type CorrectionPreview={request:{id:string;status:"pending"|"approved"|"rejected
  canRequest:boolean};
 const freshKey=()=>("waiter-cancel-"+Date.now().toString(36)+
  "-"+Math.random().toString(36).slice(2,12));
-export default function OrderDetailScreen(){
+export default function OrderDetailScreen(){return <WaiterGate><OrderDetailScreenContent/></WaiterGate>;}
+function OrderDetailScreenContent(){
  const {id}=useLocalSearchParams<{id:string}>(),{locale}=useLocale(),rtl=direction(locale)==="rtl";
  const [detail,setDetail]=useState<OrderDetail|null>(null),[tab,setTab]=useState<"items"|"activity">("items"),
   [error,setError]=useState(""),[loading,setLoading]=useState(true),[serving,setServing]=useState(false);

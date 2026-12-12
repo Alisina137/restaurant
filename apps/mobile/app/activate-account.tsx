@@ -1,3 +1,4 @@
+import {WaiterGate} from "../src/waiter-gate";
 import {useRef,useState} from "react";
 import {KeyboardAvoidingView,Platform,ScrollView,StyleSheet,Text,TextInput,Pressable,View,ActivityIndicator} from "react-native";
 import {router} from "expo-router";
@@ -7,7 +8,8 @@ import {authClient} from "../src/auth-client";
 import {useLocale} from "../src/locale";
 import {theme} from "../src/theme";
 
-export default function ActivateAccount(){
+export default function ActivateAccount(){return <WaiterGate activation><ActivateAccountContent/></WaiterGate>;}
+function ActivateAccountContent(){
  const {locale}=useLocale(),rtl=direction(locale)==="rtl";
  const [username,setUsername]=useState(""),[current,setCurrent]=useState(""),
   [next,setNext]=useState(""),[repeat,setRepeat]=useState("");

@@ -1,8 +1,5 @@
-import {Tabs,router} from "expo-router";
-import {useEffect,useState} from "react";
-import {ActivityIndicator,View} from "react-native";
-import {authClient} from "../../src/auth-client";
-import {floorRequest} from "../../src/floor-api";
+import {Tabs} from "expo-router";
+import {WaiterGate} from "../../src/waiter-gate";
 import type {ColorValue} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
@@ -12,21 +9,7 @@ import {theme} from "../../src/theme";
 import {f} from "../../src/floor";
 import {useReadyAlertBadge} from "../../src/use-ready-alert-badge";
 import {o5} from "../../src/order-copy";
-export default function MainLayout(){
- const {data,isPending}=authClient.useSession();
- const [allowed,setAllowed]=useState(false);
- useEffect(()=>{let active=true;setAllowed(false);if(isPending)return;
-  if(!data){router.replace("/");return;}
-  void floorRequest<{role:string;needsActivation?:boolean}>("/api/context").then(ctx=>{
-   if(!active)return;
-   if(ctx.role!=="waiter"){router.replace("/");return;}
-   if(ctx.needsActivation){router.replace("/activate-account");return;}
-   setAllowed(true);
-  }).catch(()=>{if(active)router.replace("/");});
-  return()=>{active=false;};
- },[data,isPending]);
- return allowed&&data?<WaiterTabs/>:<View style={{flex:1,justifyContent:"center"}}><ActivityIndicator color={theme.brand}/></View>;
-}
+export default function MainLayout(){return <WaiterGate><WaiterTabs/></WaiterGate>;}
 function WaiterTabs(){
  const {locale}=useLocale(),insets=useSafeAreaInsets();
  const unread=useReadyAlertBadge();

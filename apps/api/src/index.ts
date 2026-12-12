@@ -170,6 +170,13 @@ app.get("/api/health/operations",requireIdentity,async(req:AuthorizedRequest,res
  }
 });
 app.get("/api/context", requireIdentity, (req: AuthorizedRequest, res) => res.json(req.identity));
+/** Mobile waiter access is checked after the existing bound-session middleware. */
+app.get("/api/mobile/context", requireIdentity, (req: AuthorizedRequest, res) => {
+ res.setHeader("Cache-Control","no-store");const ctx=req.identity!;
+ if(ctx.role!=="waiter"){res.status(403).json({code:"MOBILE_ROLE_DENIED"});return;}
+ if(ctx.needsActivation){res.status(428).json({code:"ACTIVATION_REQUIRED"});return;}
+ res.json({role:ctx.role,user:ctx.user,needsActivation:false});
+});
 app.get("/api/tenants/:tenantId/access", requireIdentity, (req: AuthorizedRequest, res) => {
   const tenantId = req.params.tenantId;
   if (!req.identity || typeof tenantId !== "string" || !canAccessTenant(req.identity, tenantId)) {

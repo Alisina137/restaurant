@@ -1,3 +1,4 @@
+import {WaiterGate} from "../../../src/waiter-gate";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ActivityIndicator,Alert,AppState,FlatList,Pressable,RefreshControl,ScrollView,StyleSheet,Text,TextInput,View} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
@@ -24,7 +25,8 @@ type Row={kind:"dish";item:MenuItem}|{kind:"cart";line:CartLine;index:number};
 type Pick={item:MenuItem;index?:number};
 const knownCodes=["PRICE_CHANGED","MODIFIER_CHANGED","ITEM_UNAVAILABLE","INVALID_MODIFIERS"] as const;
 const EMPTY_DRAFT=()=>freshDraft();
-export default function NewOrder(){
+export default function NewOrder(){return <WaiterGate><NewOrderContent/></WaiterGate>;}
+function NewOrderContent(){
  const {id,itemId}=useLocalSearchParams<{id:string;itemId?:string}>();
  const {locale}=useLocale(),rtl=direction(locale)==="rtl",safe=useSafeAreaInsets(),cookie=useMenuCookie();
  const [ctx,setCtx]=useState<Context|null>(null),[tab,setTab]=useState<"menu"|"cart">("menu");

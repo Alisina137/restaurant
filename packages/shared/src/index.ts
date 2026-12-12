@@ -128,3 +128,5 @@ export * from './reservations';
 export * from './reputation';
 
 export * from './customer-workspace';
+
+export * from "./mobile-access";

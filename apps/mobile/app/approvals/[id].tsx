@@ -1,3 +1,4 @@
+import {WaiterGate} from "../../src/waiter-gate";
 import {useCallback,useState} from "react";
 import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
@@ -9,7 +10,8 @@ import {floorRequest,FloorRequestError} from "../../src/floor-api";
 import {gm7} from "../../src/guest-copy";
 import {type PendingGuest,guestName} from "../../src/guest-types";
 import {price} from "../../src/order-types";
-export default function GuestApprovalDetail(){
+export default function GuestApprovalDetail(){return <WaiterGate><GuestApprovalDetailContent/></WaiterGate>;}
+function GuestApprovalDetailContent(){
  const {id}=useLocalSearchParams<{id:string}>(),{locale}=useLocale(),rtl=direction(locale)==="rtl";
  const [data,setData]=useState<PendingGuest|null>(null),[reason,setReason]=useState(""),
    [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState("");

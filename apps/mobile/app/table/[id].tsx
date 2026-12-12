@@ -1,3 +1,4 @@
+import {WaiterGate} from "../../src/waiter-gate";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {ActivityIndicator,Alert,Pressable,RefreshControl,ScrollView,StyleSheet,Text,TextInput,View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
@@ -49,7 +50,8 @@ function Stat({title,value,locale}:{title:string;value:string;locale:import("@di
   <Text style={[styles.statValue,{textAlign:rtl?"right":"left"}]} numberOfLines={3}>{value}</Text>
  </View>;
 }
-export default function TableDetails(){
+export default function TableDetails(){return <WaiterGate><TableDetailsContent/></WaiterGate>;}
+function TableDetailsContent(){
  const {id}=useLocalSearchParams<{id:string}>(),{locale}=useLocale(),rtl=direction(locale)==="rtl";
  const insets=useSafeAreaInsets(),loader=useCallback(()=>{
   if(!id||typeof id!=="string")return Promise.reject(new Error("INVALID_TABLE"));

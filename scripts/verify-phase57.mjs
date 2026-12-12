@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";import {readFileSync} from "node:fs";
+const read=p=>readFileSync(p,"utf8"),root="apps/mobile/app/";
+const entry=read(root+"index.tsx"),gate=read("apps/mobile/src/waiter-gate.tsx"),api=read("apps/api/src/index.ts");
+for(const route of ["activate-account.tsx","approvals.tsx","approvals/[id].tsx","order/[id].tsx","table/[id].tsx","visit/[id]/new-order.tsx","notifications.tsx","profile.tsx","requests.tsx","security.tsx"])assert.ok(read(root+route).includes("<WaiterGate"),route);
+assert.ok(read(root+"activate-account.tsx").includes("<WaiterGate activation>"));assert.ok(read(root+"(main)/_layout.tsx").includes("<WaiterGate>"));
+for(const marker of ["useFocusEffect","AppState","result.id!==id","sequence.current===n","mobileWaiterMayMount","/api/mobile/context"])assert.ok(gate.includes(marker),marker);
+for(const marker of ["SafeAreaView","mobileEntryCopy","customerTabPaths","/sign-in","ctx.role!==\"waiter\"","ctx.user.id!==id"])assert.ok(entry.includes(marker),marker);
+assert.ok(api.includes('app.get("/api/mobile/context", requireIdentity'));assert.ok(api.includes('ctx.role!=="waiter"'));
+assert.ok(read("apps/api/src/phase45-ci.ts").includes("mobile.user.id"));assert.ok(read(".github/workflows/verify.yml").includes("pnpm phase57:verify"));
+console.info("PASS P57: role entry, waiter-only routes, activation gate, stale identity rejection and mobile context contract.");

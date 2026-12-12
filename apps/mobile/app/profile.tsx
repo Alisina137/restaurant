@@ -1,3 +1,4 @@
+import {WaiterGate} from "../src/waiter-gate";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {ActivityIndicator,Pressable,RefreshControl,ScrollView,StyleSheet,Text,TextInput,View} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
@@ -15,7 +16,8 @@ import {FloorRequestError} from "../src/floor-api";
 import {LiveNotice,LoadingPanel} from "../src/mobile23-ui";
 import appConfig from "../app.json";
 
-export default function Profile(){
+export default function Profile(){return <WaiterGate><ProfileContent/></WaiterGate>;}
+function ProfileContent(){
  const {locale,changeLocale}=useLocale(),rtl=direction(locale)==="rtl",insets=useSafeAreaInsets();
  const loader=useCallback(async()=>{
   try{return await fetchIdentity();}

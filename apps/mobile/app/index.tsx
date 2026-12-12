@@ -1,29 +1,38 @@
 import {useEffect,useState} from "react";
-import {ActivityIndicator,View,Text,Pressable} from "react-native";
+import {ActivityIndicator,View,Text,Pressable,ScrollView,StyleSheet} from "react-native";
 import {router} from "expo-router";
+import {SafeAreaView} from "react-native-safe-area-context";
+import {Ionicons} from "@expo/vector-icons";
 import {authClient} from "../src/auth-client";
 import {floorRequest,FloorRequestError} from "../src/floor-api";
 import {theme} from "../src/theme";
-import {customerCopy,customerTabPaths,customerWorkspaceCopy} from "@dineflow/shared";
+import {customerCopy,customerTabPaths,customerWorkspaceCopy,mobileEntryCopy,direction} from "@dineflow/shared";
 import {useLocale} from "../src/locale";
 export default function Index(){
- const {data,isPending}=authClient.useSession(),[retry,setRetry]=useState(0),[failed,setFailed]=useState(false);
- const {locale,changeLocale}=useLocale(),c=customerCopy(locale),w=customerWorkspaceCopy(locale),id=data?.user.id;
+ const {data,isPending}=authClient.useSession(),[retry,setRetry]=useState(0),[failed,setFailed]=useState(false),[denied,setDenied]=useState(false),[signOutError,setSignOutError]=useState(false),[busy,setBusy]=useState(false);
+ const {locale,changeLocale}=useLocale(),c=customerCopy(locale),w=customerWorkspaceCopy(locale),id=data?.user.id,m=mobileEntryCopy(locale),rtl=direction(locale)==="rtl";
  useEffect(()=>{
-  if(isPending||!id)return;let cancelled=false;setFailed(false);
-  void (async()=>{try{await floorRequest("/api/customer/me");if(!cancelled)router.replace(customerTabPaths["customer-explore"]);return;}
+  if(isPending||!id)return;let cancelled=false;setFailed(false);setDenied(false);
+  void (async()=>{try{const person=await floorRequest<{role:string;user:{id:string}}>("/api/customer/me");if(person.role!=="customer"||person.user.id!==id){if(!cancelled){setDenied(true);setFailed(true);}return;}if(!cancelled)router.replace(customerTabPaths["customer-explore"]);return;}
   catch(e){if(cancelled)return;if(!(e instanceof FloorRequestError&&[401,403].includes(e.status))){setFailed(true);return;}}
-  try{const ctx=await floorRequest<{needsActivation?:boolean;role:string}>("/api/context");if(cancelled)return;
-   if(ctx.role!=="waiter"){setFailed(true);return;}
+  try{const ctx=await floorRequest<{needsActivation?:boolean;role:string;user:{id:string}}>("/api/context");if(cancelled)return;
+   if(ctx.role!=="waiter"||ctx.user.id!==id){setDenied(true);setFailed(true);return;}
    router.replace(ctx.needsActivation?"/activate-account":"/(main)/home");
-  }catch{if(!cancelled)setFailed(true);}})();
+  }catch(e){if(!cancelled){setDenied(e instanceof FloorRequestError&&[401,403].includes(e.status));setFailed(true);}}})();
   return()=>{cancelled=true;};
  },[id,isPending,retry]);
- if(!isPending&&!data)return <View style={{flex:1,justifyContent:"center",padding:24,gap:18,backgroundColor:theme.background}}>
-  <Text style={{fontSize:34,fontWeight:"800",color:theme.brand}}>DineFlow</Text>
-  <View style={{flexDirection:"row",gap:18}}>{(["fa-AF","ps-AF","en"] as const).map(l=><Pressable key={l} onPress={()=>changeLocale(l)}><Text style={{color:theme.brand,paddingVertical:12}}>{l==="en"?"English":l==="fa-AF"?"دری":"پښتو"}</Text></Pressable>)}</View>
-  {([{label:c.customer,path:customerTabPaths["customer-explore"]},{label:c.waiter,path:"/sign-in"}] as const).map(item=><Pressable accessibilityRole="button" key={item.path} onPress={()=>router.push(item.path)} style={{minHeight:70,padding:18,backgroundColor:theme.surface,borderWidth:1,borderColor:theme.border,borderRadius:16,justifyContent:"center"}}><Text style={{fontSize:20,fontWeight:"700",color:theme.ink}}>{item.label}</Text></Pressable>)}
- </View>;
- if(failed)return <View style={{flex:1,justifyContent:"center",padding:24,gap:16,backgroundColor:theme.background}}><Text accessibilityRole="alert" style={{color:theme.ink,fontSize:17}}>{w.unavailable}</Text><Pressable accessibilityRole="button" onPress={()=>setRetry(v=>v+1)}><Text style={{color:theme.brand,padding:12}}>{w.retry}</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>router.replace(customerTabPaths["customer-explore"])}><Text style={{color:theme.brand,padding:12}}>{w.continue}</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>void authClient.signOut().then(r=>{if(r.error)setFailed(true);}).catch(()=>setFailed(true))}><Text style={{color:theme.brand,padding:12}}>{c.logout}</Text></Pressable></View>;
+ async function leave(){
+  if(busy)return;setBusy(true);setSignOutError(false);
+  try{const r=await authClient.signOut();if(r.error)throw Error("SIGNOUT_FAILED");}
+  catch{setSignOutError(true);}finally{setBusy(false);}
+ }
+ if(!isPending&&!data)return <SafeAreaView style={s.root}><ScrollView contentContainerStyle={s.content}>
+  <View style={s.hero}><View style={s.logo}><Ionicons name="restaurant-outline" size={32} color={theme.brandDark}/></View><Text style={s.brand}>DineFlow</Text><Text accessibilityRole="header" style={s.title}>{m.title}</Text><Text style={s.description}>{m.choose}</Text></View>
+  <View style={[s.locales,{flexDirection:rtl?"row-reverse":"row"}]}>{(["fa-AF","ps-AF","en"] as const).map(l=><Pressable accessibilityRole="button" accessibilityState={{selected:locale===l}} key={l} onPress={()=>changeLocale(l)} style={[s.locale,locale===l&&s.selected]}><Text style={s.localeText}>{l==="en"?"English":l==="fa-AF"?"دری":"پښتو"}</Text></Pressable>)}</View>
+  {([{label:m.customer,hint:m.customerHint,path:customerTabPaths["customer-explore"],icon:"compass-outline"},{label:m.waiter,hint:m.waiterHint,path:"/sign-in",icon:"id-card-outline"}] as const).map(item=><Pressable accessibilityRole="button" key={item.path} onPress={()=>router.push(item.path)} style={[s.card,{flexDirection:rtl?"row-reverse":"row"}]}><View style={s.icon}><Ionicons name={item.icon} color={theme.brand} size={26}/></View><View style={{flex:1,gap:5}}><Text style={[s.cardTitle,{textAlign:rtl?"right":"left"}]}>{item.label}</Text><Text style={[s.hint,{textAlign:rtl?"right":"left"}]}>{item.hint}</Text></View><Ionicons name={rtl?"chevron-back":"chevron-forward"} color={theme.muted} size={18}/></Pressable>)}
+  <Text style={s.foot}>{m.webOnly}</Text>
+ </ScrollView></SafeAreaView>;
+ if(failed)return <SafeAreaView style={s.root}><View style={s.content}><Text accessibilityRole="alert" style={s.cardTitle}>{denied?m.denied:w.unavailable}</Text>{!denied&&<Pressable accessibilityRole="button" onPress={()=>setRetry(v=>v+1)} style={s.locale}><Text style={s.localeText}>{w.retry}</Text></Pressable>}<Pressable accessibilityRole="button" disabled={busy} onPress={()=>void leave()} style={s.locale}><Text style={s.localeText}>{c.logout}</Text></Pressable>{signOutError&&<Text accessibilityRole="alert" style={{color:theme.danger}}>{m.signOutFailed}</Text>}</View></SafeAreaView>;
  return <View style={{flex:1,justifyContent:"center"}}><ActivityIndicator color={theme.brand} size="large"/></View>;
 }
+const s=StyleSheet.create({root:{flex:1,backgroundColor:theme.background},content:{flexGrow:1,justifyContent:"center",padding:24,gap:16},hero:{alignItems:"center",gap:10,paddingVertical:16},logo:{width:66,height:66,borderRadius:22,backgroundColor:theme.gold,alignItems:"center",justifyContent:"center"},brand:{fontSize:32,fontWeight:"900",color:theme.brand},title:{fontSize:23,fontWeight:"800",color:theme.ink,textAlign:"center"},description:{fontSize:15,lineHeight:22,color:theme.muted,textAlign:"center"},locales:{gap:8,justifyContent:"center",flexWrap:"wrap"},locale:{paddingHorizontal:12,paddingVertical:11,borderWidth:1,borderColor:theme.border,borderRadius:20,backgroundColor:theme.surface},selected:{borderColor:theme.brand,backgroundColor:theme.brandSoft},localeText:{color:theme.brand,fontWeight:"700",textAlign:"center"},card:{alignItems:"center",gap:12,padding:16,minHeight:98,backgroundColor:theme.surface,borderWidth:1,borderColor:theme.border,borderRadius:18},icon:{width:48,height:48,borderRadius:14,backgroundColor:theme.brandSoft,alignItems:"center",justifyContent:"center"},cardTitle:{fontSize:18,fontWeight:"800",color:theme.ink},hint:{fontSize:13,lineHeight:19,color:theme.muted},foot:{fontSize:12,lineHeight:19,color:theme.muted,textAlign:"center",paddingTop:6}});

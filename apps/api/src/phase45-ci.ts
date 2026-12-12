@@ -45,6 +45,9 @@ type EmployeeCreation={restaurant:string;employee:Credentials};
 async function main(){
  const platform=await loginEmail("platform-ci@example.test",originalPassword!);
  const oldOwner=await loginEmail("owner-ci@example.test",originalPassword!);
+ assert.equal((await req("/api/mobile/context")).status,401);
+ assert.equal((await req("/api/mobile/context","GET",undefined,platform)).status,403);
+ assert.equal((await req("/api/mobile/context","GET",undefined,oldOwner)).status,403);
  const payload={name:"P45 Controlled Bistro",slug,city:"Kabul",
   locationName:"Central",ownerName:"New Account Owner",ownerUsername:"initial_owner"};
  assert.equal((await req("/api/platform/provisioning/restaurants","POST",payload)).status,401);
@@ -105,6 +108,7 @@ async function main(){
  assert.equal((await req("/api/restaurant-access/bind","POST",{restaurant:"demo-restaurant"},waiter)).status,403);
  await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},waiter),200);
  assert.equal((await req("/api/tenant/staff","GET",undefined,waiter)).status,428);
+ assert.equal((await req("/api/mobile/context","GET",undefined,waiter)).status,428);
  const [waiterBefore]=await db.select().from(user).where(eq(user.username,restaurantLoginUsername(slug,created.employee.username))).limit(1);
  assert.ok(waiterBefore);
  const expiredAt=new Date(Date.now()-1000);
@@ -119,7 +123,10 @@ async function main(){
  assert.equal((await req("/api/tenant/settings","GET",undefined,waiter)).status,401,
   "The initial waiter session is revoked during credential rotation");
  const activeWaiter=await loginName("waiter_work","P45secureWaiterNew123456!");
+ assert.equal((await req("/api/mobile/context","GET",undefined,activeWaiter)).status,428);
  await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},activeWaiter),200);
+ const mobile=await asJson<{role:string;user:{id:string}}>(await req("/api/mobile/context","GET",undefined,activeWaiter),200);
+ assert.equal(mobile.role,"waiter");assert.equal(mobile.user.id,waiterBefore!.id);
  assert.equal((await req("/api/tenant/settings","GET",undefined,activeWaiter)).status,403,
   "Activated waiter is still not a restaurant manager");
  assert.equal((await req("/api/tenant/provisioning/employees","POST",

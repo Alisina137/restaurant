@@ -1,3 +1,4 @@
+import {WaiterGate} from "../src/waiter-gate";
 import {useCallback,useRef,useState} from "react";
 import {ActivityIndicator,Alert,FlatList,Pressable,RefreshControl,StyleSheet,Text,TextInput,View} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
@@ -13,7 +14,8 @@ import {serviceActionAllowed} from "../src/mobile24-ops";
 import {useLiveScreen} from "../src/use-live-screen";
 import {LiveNotice,LoadingPanel,EmptyPanel,Pager,Pill} from "../src/mobile23-ui";
 type ViewStatus="active"|"resolved";
-export default function Requests(){
+export default function Requests(){return <WaiterGate><RequestsContent/></WaiterGate>;}
+function RequestsContent(){
  const {locale}=useLocale(),rtl=direction(locale)==="rtl",safe=useSafeAreaInsets();
  const {tableId}=useLocalSearchParams<{tableId?:string}>();
  const [tab,setTab]=useState<ViewStatus>("active"),[page,setPage]=useState(1);

@@ -50,7 +50,7 @@ export default function More(){
   try{
    const result=await authClient.signOut();
    if(result.error)throw new Error("SIGNOUT_FAILED");
-   router.replace("/sign-in");
+   router.replace("/");
   }catch{setErrorAction(m23(locale,"noConnection"));}
   finally{setBusy(false);}
  }

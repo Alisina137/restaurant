@@ -1,3 +1,4 @@
+import {WaiterGate} from "../src/waiter-gate";
 import {useCallback,useRef,useState} from "react";
 import {ActivityIndicator,Alert,Pressable,RefreshControl,ScrollView,StyleSheet,Text,View} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
@@ -18,7 +19,8 @@ function dateLabel(value:string,locale:string){
  const date=new Date(value);
  return Number.isNaN(date.getTime())?"—":date.toLocaleString(locale);
 }
-export default function Notifications(){
+export default function Notifications(){return <WaiterGate><NotificationsContent/></WaiterGate>;}
+function NotificationsContent(){
  const {locale}=useLocale(),rtl=direction(locale)==="rtl",insets=useSafeAreaInsets();
  const [tab,setTab]=useState<"all"|"unread">("all"),[page,setPage]=useState(1);
  const [busy,setBusy]=useState(""),[actionError,setActionError]=useState(""),[message,setMessage]=useState("");

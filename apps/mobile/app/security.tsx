@@ -1,3 +1,4 @@
+import {WaiterGate} from "../src/waiter-gate";
 import {useCallback,useRef,useState} from "react";
 import {ActivityIndicator,Alert,AppState,Pressable,RefreshControl,ScrollView,StyleSheet,Text,TextInput,View} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
@@ -13,7 +14,8 @@ type SessionInfo={token:string;userAgent?:string|null;updatedAt:string|Date;expi
 function formatDate(value:Date|string,locale:string){
  const d=new Date(value);return Number.isNaN(d.getTime())?"—":d.toLocaleString(locale);
 }
-export default function Security(){
+export default function Security(){return <WaiterGate><SecurityContent/></WaiterGate>;}
+function SecurityContent(){
  const {locale}=useLocale(),rtl=direction(locale)==="rtl";
  const [oldPassword,setOldPassword]=useState(""),[newPassword,setNewPassword]=useState("");
  const [confirmPassword,setConfirmPassword]=useState(""),[visible,setVisible]=useState(false);

@@ -1,3 +1,4 @@
+import {WaiterGate} from "../src/waiter-gate";
 import {useCallback,useState} from "react";
 import {ActivityIndicator,FlatList,Pressable,RefreshControl,StyleSheet,Text,View} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
@@ -13,7 +14,8 @@ import {price} from "../src/order-types";
 import {m24} from "../src/mobile24-copy";
 import {LiveNotice,LoadingPanel,EmptyPanel,Pager} from "../src/mobile23-ui";
 import {useLiveScreen} from "../src/use-live-screen";
-export default function Approvals(){
+export default function Approvals(){return <WaiterGate><ApprovalsContent/></WaiterGate>;}
+function ApprovalsContent(){
  const {locale}=useLocale(),rtl=direction(locale)==="rtl",safe=useSafeAreaInsets();
  const params=useLocalSearchParams<{tableId?:string}>();
  const [tableFilter,setTableFilter]=useState(params.tableId??""),[page,setPage]=useState(1);

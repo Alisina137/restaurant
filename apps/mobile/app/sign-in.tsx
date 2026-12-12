@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import {Ionicons} from "@expo/vector-icons";
-import { direction, t, restaurantLoginUsername, type Locale } from "@dineflow/shared";
+import { direction, t, restaurantLoginUsername, mobileEntryCopy, type Locale } from "@dineflow/shared";
 import { authClient } from "../src/auth-client";
 import {floorRequest} from "../src/floor-api";
 import { theme } from "../src/theme";
@@ -102,7 +102,7 @@ export default function SignIn() {
           {busy ? <ActivityIndicator color="white" /> : <Text style={styles.buttonText}>{t(locale, "signIn")}</Text>}
         </Pressable>
         <Text style={styles.tip}>{t(locale, "support")}</Text>
-        <Pressable accessibilityRole="button" onPress={()=>router.replace("/customer-account")} style={styles.forgotLink}><Text style={styles.forgotText}>{locale==="en"?"Customer account":locale==="fa-AF"?"حساب مشتری":"د پېرودونکي حساب"}</Text></Pressable>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={()=>router.replace("/")} style={styles.forgotLink}><Text style={styles.forgotText}>{mobileEntryCopy(locale).back}</Text></Pressable>
       </View>
     </ScrollView>
   </KeyboardAvoidingView>;
