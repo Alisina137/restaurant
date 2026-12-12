@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";import {readFileSync} from "node:fs";
+const read=p=>readFileSync(p,"utf8"),workflow=read(".github/workflows/verify.yml"),build=read(".github/workflows/android-preview.yml"),diag=read("scripts/diagnose-android-install.ps1"),sign=read("scripts/sign-android-preview.sh"),p45=read("apps/api/src/phase45-ci.ts");
+assert.ok(workflow.includes("pnpm phase60:verify")&&workflow.includes("test_verify_android_apk.py"));
+for(const marker of ['["manager","cashier","kitchen"] as const','PASS P60 provisioned web-only role','/api/restaurant-access/activation-context?surface=mobile','/api/customer/me'])assert.ok(p45.includes(marker),marker);
+for(const marker of ["workflow_dispatch","reviewed_sha","DINEFLOW_ANDROID_CERT_SHA256","pnpm install --frozen-lockfile","expo-channel-name",":app:assembleRelease","retention-days: 1","persist-credentials: false"])assert.ok(build.includes(marker),marker);
+assert.ok(!build.includes("eas build")&&!build.includes("pull_request:")&&!build.includes("push:"));
+for(const marker of ["zipalign","apksigner","verify-android-apk.py","--ks-pass env:KS_PASSWORD"])assert.ok(sign.includes(marker),marker);
+for(const marker of ["Get-FileHash","ro.product.cpu.abilist","pm list packages com.dineflow.waiter","install -r","if (!$Install)"])assert.ok(diag.includes(marker),marker);
+assert.ok(!diag.includes("uninstall ")&&!diag.includes("install -d")&&!diag.includes("pm clear"));
+assert.ok(read(".gitignore").includes("credentials.json")&&read(".gitignore").includes("*.jks"));
+assert.ok(read("apps/mobile/app/index.tsx").includes("controller.abort()"));
+assert.ok(read(".github/workflows/phase60-live.yml").includes("workflow_dispatch"));
+assert.ok(read("docs/PHASE-60-ACCEPTANCE.md").includes("HOLD"));
+console.info("PASS P60: seven-role acceptance, bounded production smoke, private signed build prerequisites and read-only Android diagnostics.");

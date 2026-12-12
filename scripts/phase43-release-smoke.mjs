@@ -12,6 +12,8 @@ import {join} from "node:path";
  */
 export const webRoutes=[
  ["web_login","/login",200],
+ ["web_waiter_access_notice","/mobile-access",200],
+ ["web_activation","/activate-account",200],
  ["customer_explore","/restaurants",200],
  ["customer_account","/customer",200],
  ["customer_orders","/customer/orders",200],
@@ -43,6 +45,10 @@ export const anonymousApi=[
  ["api_live","/api/health",200,"ok"],
  ["api_ready","/api/health/ready",200,"ready"],
  ["context_requires_session","/api/context",401],
+ ["web_context_private","/api/web/context",401],
+ ["mobile_context_private","/api/mobile/context",401],
+ ["web_activation_context_private","/api/restaurant-access/activation-context?surface=web",401],
+ ["mobile_activation_context_private","/api/restaurant-access/activation-context?surface=mobile",401],
  ["customer_me_private","/api/customer/me",401],
  ["customer_orders_private","/api/customer/orders",401],
  ["customer_reservations_private","/api/customer/reservations",401],
@@ -66,6 +72,16 @@ export const roles={
 };
 /** The gate never emits authentication cookies, email addresses or API bodies. */
 export const roleChecks=[
+ ["owner_web_context","owner","/api/web/context",200],
+ ["cashier_web_context","cashier","/api/web/context",200],
+ ["kitchen_web_context","kitchen","/api/web/context",200],
+ ["platform_web_context","platform","/api/web/context",200],
+ ["waiter_web_context_denied","waiter","/api/web/context",403],
+ ["waiter_mobile_context","waiter","/api/mobile/context",200],
+ ["owner_mobile_context_denied","owner","/api/mobile/context",403],
+ ["cashier_mobile_context_denied","cashier","/api/mobile/context",403],
+ ["kitchen_mobile_context_denied","kitchen","/api/mobile/context",403],
+ ["platform_mobile_context_denied","platform","/api/mobile/context",403],
  ["owner_reports","owner","/api/reports/dashboard?period=7",200],
  ["cashier_not_owner_reports","cashier","/api/reports/dashboard?period=7",403],
  ["waiter_not_owner_reports","waiter","/api/reports/dashboard?period=7",403],

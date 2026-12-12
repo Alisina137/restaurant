@@ -22,7 +22,7 @@ const meta={commit:sha,runId:"456789012",runAttempt:"2",createdAt:"2026-11-20T13
 test("full production-built CI evidence is acceptable for a strictly HOLD packet",()=>{
  const p=buildPhase44Packet(safeCandidate(),meta);
  assert.equal(expectedProbeCounts.total,webRoutes.length+anonymousApi.length+roleChecks.length);
- assert.equal(expectedProbeCounts.total,68); // 58 prior probes + 10 customer web/API probes
+ assert.equal(expectedProbeCounts.total,84); // 68 prior probes + 16 P60 platform/activation checks
  assert.equal(p.schema,"dineflow.phase44.release-candidate.v1");
  assert.equal(p.status,"HOLD");
  assert.equal(p.decision.current,"HOLD");

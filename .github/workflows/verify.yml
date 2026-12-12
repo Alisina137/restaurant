@@ -84,6 +84,11 @@ jobs:
       - run: pnpm phase57:verify
       - run: pnpm phase58:verify
       - run: pnpm phase59:verify
+      - run: pnpm phase60:verify
+      - name: Verify APK evidence parser and signing script (no build or credentials)
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_verify_android_apk.py'
+          bash -n scripts/sign-android-preview.sh
       - run: pnpm dev:interfaces:verify
       - run: pnpm ops:preflight:verify
       - run: pnpm typecheck

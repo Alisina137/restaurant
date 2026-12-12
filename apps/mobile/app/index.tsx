@@ -12,14 +12,14 @@ export default function Index(){
  const {data,isPending}=authClient.useSession(),[retry,setRetry]=useState(0),[failed,setFailed]=useState(false),[denied,setDenied]=useState(false),[signOutError,setSignOutError]=useState(false),[busy,setBusy]=useState(false);
  const {locale,changeLocale}=useLocale(),c=customerCopy(locale),w=customerWorkspaceCopy(locale),id=data?.user.id,m=mobileEntryCopy(locale),rtl=direction(locale)==="rtl";
  useEffect(()=>{
-  if(isPending||!id)return;let cancelled=false;setFailed(false);setDenied(false);
-  void (async()=>{try{const person=await floorRequest<{role:string;user:{id:string}}>("/api/customer/me");if(person.role!=="customer"||person.user.id!==id){if(!cancelled){setDenied(true);setFailed(true);}return;}if(!cancelled)router.replace(customerTabPaths["customer-explore"]);return;}
+  if(isPending||!id)return;let cancelled=false;const controller=new AbortController();setFailed(false);setDenied(false);
+  void (async()=>{try{const person=await floorRequest<{role:string;user:{id:string}}>("/api/customer/me",{signal:controller.signal});if(person.role!=="customer"||person.user.id!==id){if(!cancelled){setDenied(true);setFailed(true);}return;}if(!cancelled)router.replace(customerTabPaths["customer-explore"]);return;}
   catch(e){if(cancelled)return;if(!(e instanceof FloorRequestError&&[401,403].includes(e.status))){setFailed(true);return;}}
-  try{const ctx=await floorRequest<{needsActivation?:boolean;role:string;user:{id:string}}>("/api/context");if(cancelled)return;
+  try{const ctx=await floorRequest<{needsActivation?:boolean;role:string;user:{id:string}}>("/api/context",{signal:controller.signal});if(cancelled)return;
    if(ctx.role!=="waiter"||ctx.user.id!==id){setDenied(true);setFailed(true);return;}
    router.replace(ctx.needsActivation?"/activate-account":"/(main)/home");
   }catch(e){if(!cancelled){setDenied(e instanceof FloorRequestError&&[401,403].includes(e.status));setFailed(true);}}})();
-  return()=>{cancelled=true;};
+  return()=>{cancelled=true;controller.abort();};
  },[id,isPending,retry]);
  async function leave(){
   if(busy)return;setBusy(true);setSignOutError(false);

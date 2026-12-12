@@ -14,3 +14,14 @@ coverage/
 .DS_Store
 
 **/.data/
+
+# Android private signing materials and generated native build outputs
+*.jks
+*.keystore
+*.p12
+*.pfx
+credentials.json
+apps/mobile/android/
+apps/mobile/ios/
+*.apk
+*.aab

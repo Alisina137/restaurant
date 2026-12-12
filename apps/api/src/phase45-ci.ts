@@ -108,6 +108,35 @@ async function main(){
  assert.equal(webResponse.headers.get("cache-control"),"no-store");
  const webIdentity=await asJson<{role:string;tenantId:string}>(webResponse,200);
  assert.equal(webIdentity.role,"owner");assert.equal(webIdentity.tenantId,initial.restaurant.id);
+ // P60: every remaining provisioned staff role exercises actual login, binding,
+ // credential rotation, web-only access, customer separation and revocation.
+ for(const role of ["manager","cashier","kitchen"] as const){
+  const username="p60_"+role,finalUsername=username+"_work",password="P60Final_"+role+"_Secure123!";
+  const issued=await asJson<EmployeeCreation>(await req("/api/tenant/provisioning/employees","POST",
+   {name:"P60 "+role,username,role},ownerCookie),201);
+  const temporary=await loginName(username,issued.employee.temporaryPassword);
+  assert.equal((await req("/api/web/context","GET",undefined,temporary)).status,428);
+  assert.equal((await req("/api/restaurant-access/bind","POST",{restaurant:"demo-restaurant"},temporary)).status,403);
+  await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},temporary),200);
+  assert.equal((await req("/api/restaurant-access/activation-context?surface=mobile","GET",undefined,temporary)).status,403);
+  const activation=await asJson<{role:string;needsActivation:boolean}>(await req("/api/restaurant-access/activation-context?surface=web","GET",undefined,temporary),200);
+  assert.equal(activation.role,role);assert.equal(activation.needsActivation,true);
+  assert.equal((await req("/api/web/context","GET",undefined,temporary)).status,428);
+  await asJson(await req("/api/restaurant-access/activate","POST",{username:finalUsername,currentPassword:issued.employee.temporaryPassword,newPassword:password},temporary),200);
+  assert.equal((await req("/api/web/context","GET",undefined,temporary)).status,401);
+  const current=await loginName(finalUsername,password);
+  assert.equal((await req("/api/web/context","GET",undefined,current)).status,428);
+  await asJson(await req("/api/restaurant-access/bind","POST",{restaurant:slug},current),200);
+  const response=await req("/api/web/context","GET",undefined,current);
+  assert.equal(response.headers.get("cache-control"),"no-store");
+  const identity=await asJson<{role:string;tenantId:string}>(response,200);
+  assert.equal(identity.role,role);assert.equal(identity.tenantId,initial.restaurant.id);
+  assert.equal((await req("/api/mobile/context","GET",undefined,current)).status,403);
+  assert.equal((await req("/api/customer/me","GET",undefined,current)).status,403);
+  assert.equal((await req("/api/platform/pilots","GET",undefined,current)).status,403);
+  assert.equal((await req("/api/tenant/provisioning/employees","POST",{name:"Denied",username:"denied_"+role,role:"waiter"},current)).status,403);
+  console.info("PASS P60 provisioned web-only role: "+role);
+ }
  // Owner alone issues staff; second tenant and staff must not create employee credentials.
  const employee={name:"Waiter Security Test",username:"initial_waiter",role:"waiter"};
  assert.equal((await req("/api/tenant/provisioning/employees","POST",employee,platform)).status,403);
