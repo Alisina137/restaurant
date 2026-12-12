@@ -41,7 +41,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Require reproducible dependencies
-        run: test -f pnpm-lock.yaml || { echo 'HOLD: commit a reviewed pnpm lockfile before a new binary'; exit 1; }
+        shell: bash
+        run: |
+          test -f pnpm-lock.yaml || { echo 'HOLD: commit a reviewed pnpm lockfile before a new binary'; exit 1; }
       - uses: pnpm/action-setup@v4
         with:
           version: 10.20.0
