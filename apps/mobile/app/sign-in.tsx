@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import {Ionicons} from "@expo/vector-icons";
-import { direction, t, restaurantLoginUsername, mobileEntryCopy, type Locale } from "@dineflow/shared";
+import { direction, t, restaurantLoginUsername, mobileEntryCopy, experienceCopy, type Locale } from "@dineflow/shared";
 import { authClient } from "../src/auth-client";
 import {floorRequest} from "../src/floor-api";
 import { theme } from "../src/theme";
@@ -11,7 +11,7 @@ import {ma,webCallback} from "../src/auth-copy";
 
 export default function SignIn() {
   const { locale, changeLocale } = useLocale();
-  const rtl = direction(locale) === "rtl";
+  const rtl = direction(locale) === "rtl", copy=experienceCopy(locale);
   const [email, setEmail] = useState("");
   const [restaurant,setRestaurant]=useState("");
   const [password, setPassword] = useState("");
@@ -61,7 +61,7 @@ export default function SignIn() {
   return <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.root}>
       <View style={styles.topAccent}><View style={styles.logo}><Text style={styles.logoText}>D</Text></View><Text style={styles.brand}>DineFlow</Text>
-        <Text style={styles.topDescription}>RESTAURANT OPERATIONS</Text></View>
+        <Text style={styles.topDescription}>{copy.operations}</Text></View>
       <View style={styles.sheet}>
         <Text style={[styles.title, { textAlign: rtl ? "right" : "left" }]}>{t(locale, "welcome")}</Text>
         <Text style={[styles.subtitle, { textAlign: rtl ? "right" : "left" }]}>{t(locale, "signInHelp")}</Text>
@@ -71,15 +71,15 @@ export default function SignIn() {
           </Pressable>)}
         </View>
         <Text style={[styles.label,{textAlign:rtl?"right":"left"}]}>
-          {locale==="en"?"Restaurant code":locale==="fa-AF"?"کد رستورانت":"د رستورانت کوډ"}
+          {copy.restaurantCode}
         </Text>
         <TextInput style={styles.input} autoCapitalize="none" textAlign="left"
-          autoComplete="off" accessibilityLabel="Restaurant code" placeholder="restaurant-code"
+          autoComplete="off" accessibilityLabel={copy.restaurantCode} placeholder="restaurant-code"
           value={restaurant} onChangeText={setRestaurant}/>
         <Text style={[styles.label,{textAlign:rtl?"right":"left"}]}>
-          {locale==="en"?"Username or existing email":locale==="fa-AF"?"نام کاربری یا ایمیل قبلی":"کارن نوم یا پخوانی برېښنالیک"}
+          {copy.username}
         </Text>
-        <TextInput style={styles.input} keyboardType="default" autoCapitalize="none" autoComplete="email" value={email} onChangeText={setEmail} placeholder="staff@example.com" accessibilityLabel={t(locale, "email")} textAlign="left" />
+        <TextInput style={styles.input} keyboardType="default" autoCapitalize="none" autoComplete="email" value={email} onChangeText={setEmail} placeholder="staff@example.com" accessibilityLabel={copy.username} textAlign="left" />
         <Text style={[styles.label, { textAlign: rtl ? "right" : "left" }]}>{t(locale, "password")}</Text>
         <View style={styles.passwordRow}>
           <TextInput style={styles.passwordInput} secureTextEntry={!showPassword} autoComplete="current-password" value={password}
@@ -114,11 +114,11 @@ const styles = StyleSheet.create({
   logo: { width: 64, height: 64, borderRadius: 22, backgroundColor: theme.gold, alignItems: "center", justifyContent: "center" },
   logoText: { fontSize: 34, fontWeight: "900", color: theme.brandDark },
   brand: { color: "white", fontSize: 27, fontWeight: "800", marginTop: 11 },
-  topDescription: { color: "#B4DFD2", fontSize: 10, letterSpacing: 1.6, fontWeight: "700", marginTop: 5 },
+  topDescription: { color: "#B4DFD2", fontSize: 10, letterSpacing: 0, fontWeight: "700", marginTop: 5 },
   sheet: { backgroundColor: "white", borderTopLeftRadius: 29, borderTopRightRadius: 29, marginTop: -20, padding: 26, paddingTop: 34, flex: 1 },
   title: { color: theme.ink, fontSize: 29, fontWeight: "800", marginBottom: 7 },
   subtitle: { color: theme.muted, fontSize: 14, lineHeight: 23, marginBottom: 24 },
-  localeRow: { gap: 8, marginBottom: 27 },
+  localeRow: { flexWrap:"wrap", gap: 8, marginBottom: 27 },
   localeChip: { borderRadius: 22, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 12, paddingVertical: 8, alignItems: "center" },
   localeSelected: { backgroundColor: theme.brandSoft, borderColor: theme.brand },
   localeChipText: { fontWeight: "600", fontSize: 12, color: theme.muted },

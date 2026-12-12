@@ -19,6 +19,7 @@ import "./finance42.css";
 import "./dev-launcher.css";
 import "./phase35.css";
 import "./phase36.css";
+import "./phase59.css";
 import {InteractionProvider} from "@/components/ui/interaction-provider";
 import type { Metadata } from "next";
 export const metadata: Metadata = {

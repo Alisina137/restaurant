@@ -132,3 +132,5 @@ export * from './customer-workspace';
 export * from "./mobile-access";
 
 export * from "./platform-access";
+
+export * from "./experience";

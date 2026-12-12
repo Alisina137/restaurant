@@ -22,7 +22,7 @@ export function useLiveScreen<T>(key:string,loader:()=>Promise<T>,intervalMs=150
  const current=snapshot?.key===key?snapshot.data:null;
  const refresh=useCallback(async(manual=false)=>{
   if(!focused.current||AppState.currentState==="background")return;
-  if(running.current&&!manual)return;
+  if(running.current)return; // manual refresh cannot overlap a pending read
   const n=++sequence.current;
   running.current=true;
   if(snapshotRef.current?.key!==key)setLoading(true);else if(manual)setRefreshing(true);
@@ -33,6 +33,9 @@ export function useLiveScreen<T>(key:string,loader:()=>Promise<T>,intervalMs=150
    setError("");setLastUpdated(Date.now());
   }catch(err){
    if(n!==sequence.current||!focused.current)return;
+   if(err instanceof FloorRequestError&&(err.status===403||err.status===428)){
+    snapshotRef.current=null;setSnapshot(null);setLastUpdated(null);setError(err.message);return;
+   }
    if(err instanceof FloorRequestError&&err.status===401){
     snapshotRef.current=null;setSnapshot(null);router.replace("/sign-in");return;
    }
@@ -54,5 +57,5 @@ export function useLiveScreen<T>(key:string,loader:()=>Promise<T>,intervalMs=150
   return()=>{focused.current=false;sequence.current+=1;running.current=false;
    clearInterval(interval);app.remove();};
  },[refresh,intervalMs]));
- return {data:current,loading:!current&&loading,refreshing,error,lastUpdated,refresh};
+ return {data:current,loading:!current&&loading,refreshing,error,lastUpdated:current?lastUpdated:null,refresh};
 }

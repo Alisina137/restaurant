@@ -1,7 +1,7 @@
 import {useCallback,useRef,useState,type ReactNode} from "react";
 import {ActivityIndicator,AppState,Pressable,StyleSheet,Text,View} from "react-native";
 import {router,useFocusEffect} from "expo-router";
-import {customerWorkspaceCopy,mobileEntryCopy,mobileWaiterMayMount,mobileWaiterState,type MobileWaiterState} from "@dineflow/shared";
+import {customerWorkspaceCopy,createReadFlight,mobileEntryCopy,mobileWaiterMayMount,mobileWaiterState,type MobileWaiterState} from "@dineflow/shared";
 import {authClient} from "./auth-client";import {floorRequest,FloorRequestError} from "./floor-api";import {theme} from "./theme";import {useLocale} from "./locale";
 type Context={role:string;user:{id:string};needsActivation?:boolean};
 export function WaiterGate({children,activation=false}:{children:ReactNode;activation?:boolean}){
@@ -10,16 +10,19 @@ export function WaiterGate({children,activation=false}:{children:ReactNode;activ
  const [result,setResult]=useState<{id:string|null;state:MobileWaiterState}>({id:null,state:"checking"}),[retry,setRetry]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const sequence=useRef(0),signingOut=useRef(false);
  useFocusEffect(useCallback(()=>{
-  let active=true;
+  let active=true;const flight=createReadFlight();
   async function verify(){
-   const n=++sequence.current;setResult({id,state:"checking"});if(isPending)return;
-   if(!id){setResult({id,state:"guest"});return;}
-   let state:MobileWaiterState;try{state=mobileWaiterState(id,await floorRequest<Context>(activation?"/api/restaurant-access/activation-context?surface=mobile":"/api/mobile/context"));}
+   if(!active||AppState.currentState==="background")return;
+   if(isPending){setResult({id,state:"checking"});return;}
+   const ticket=flight.start();if(!ticket)return;
+   const n=++sequence.current;setResult({id,state:"checking"});
+   if(!id){setResult({id,state:"guest"});flight.finish(ticket);return;}
+   let state:MobileWaiterState;try{state=mobileWaiterState(id,await floorRequest<Context>(activation?"/api/restaurant-access/activation-context?surface=mobile":"/api/mobile/context",{signal:ticket.signal}));}
    catch(e){state=mobileWaiterState(id,undefined,e instanceof FloorRequestError?e.status:undefined,e instanceof FloorRequestError?e.code:undefined);}
-   if(active&&sequence.current===n)setResult({id,state});
+   if(active&&sequence.current===n&&flight.isCurrent(ticket))setResult({id,state});flight.finish(ticket);
   }
-  void verify();const sub=AppState.addEventListener("change",s=>{if(s==="active")void verify();else{sequence.current++;if(active)setResult({id,state:"checking"});}});
-  return()=>{active=false;sequence.current++;sub.remove();};
+  void verify();const sub=AppState.addEventListener("change",s=>{if(s==="active")void verify();else{sequence.current++;flight.cancel();if(active)setResult({id,state:"checking"});}});
+  return()=>{active=false;sequence.current++;flight.cancel();sub.remove();};
  },[id,isPending,activation,retry]));
  const state=isPending||result.id!==id?"checking":result.state;
  if(id&&mobileWaiterMayMount(state,activation))return <View key={id} style={{flex:1}}>{children}</View>;

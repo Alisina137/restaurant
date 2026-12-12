@@ -7,7 +7,7 @@ import {
   ChevronDown,ChevronLeft,ChevronRight,
   CircleUserRound,LogOut,Menu,PanelLeftClose,PanelLeftOpen,UtensilsCrossed,X
 } from "lucide-react";
-import {direction,t,directoryCopy,onlineOrderCopy,webAreaFor,verifiedWorkspaceKey,type Locale,type WebArea} from "@dineflow/shared";
+import {direction,t,directoryCopy,onlineOrderCopy,webAreaFor,verifiedWorkspaceKey,createReadFlight,isLocale,type Locale,type WebArea} from "@dineflow/shared";
 import {authClient} from "@/lib/auth-client";
 import {ApiError,getWebContext,type WorkspaceContext} from "@/lib/context";
 import {WorkspaceProvider} from "./workspace-provider";
@@ -44,7 +44,8 @@ export function RoleShell({children}:{children:React.ReactNode}){
   const [signOutError,setSignOutError]=useState(false);
   const sidebarRef=useRef<HTMLElement|null>(null);
   const menuButtonRef=useRef<HTMLButtonElement|null>(null);
-  const locale:Locale=workspace?.locale??"fa-AF";
+  const [rememberedLocale,setRememberedLocale]=useState<Locale>("fa-AF");
+  const locale:Locale=workspace?.locale??rememberedLocale;
   const rtl=direction(locale)==="rtl";
   const navigation=useMemo(()=>root?getWorkspaceNavigation(area,locale):[],[area,locale,root]);
   const active=useMemo(()=>activeNavLocation(pathname,navigation),[pathname,navigation]);
@@ -56,16 +57,16 @@ export function RoleShell({children}:{children:React.ReactNode}){
     return()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);};
   },[]);
   useEffect(()=>{
-    let active=true;let controller:AbortController|undefined;
-    function clear(){verification.current++;controller?.abort();setWorkspace(null);setPending(true);setLoadError("");}
+    let active=true;const flight=createReadFlight();
+    function clear(){verification.current++;flight.cancel();setWorkspace(null);setPending(true);setLoadError("");}
     async function verify(){
-      clear();const sequence=verification.current;
-      if(!active||sessionPending||document.visibilityState==="hidden")return;
-      if(!sessionId){if(sessionError){setLoadError("CONNECTION");setPending(false);}else router.replace("/login?expired=1");return;}
-      controller=new AbortController();
+      if(!active||sessionPending||document.visibilityState==="hidden"){clear();return;}
+      const controller:AbortController|null=flight.start();if(!controller)return;
+      const sequence=++verification.current;setWorkspace(null);setPending(true);setLoadError("");
+      if(!sessionId){flight.finish(controller);if(sessionError){setLoadError("CONNECTION");setPending(false);}else router.replace("/login?expired=1");return;}
       try{
         const result=await getWebContext(controller.signal);
-        if(!active||sequence!==verification.current)return;
+        if(!active||sequence!==verification.current||!flight.isCurrent(controller))return;
         if(result.user.id!==sessionId){setLoadError("NO_MEMBERSHIP");return;}
         if(result.needsActivation){router.replace("/activate-account");return;}
         if(webAreaFor(result.role)!==area){router.replace(result.defaultRoute);return;}
@@ -79,17 +80,20 @@ export function RoleShell({children}:{children:React.ReactNode}){
           else if(error.status===403)setLoadError("NO_MEMBERSHIP");
           else setLoadError("CONNECTION");
         }else setLoadError("CONNECTION");
-      }finally{if(active&&sequence===verification.current)setPending(false);}
+      }finally{if(active&&sequence===verification.current&&flight.isCurrent(controller))setPending(false);flight.finish(controller);}
     }
     const wake=()=>{if(document.visibilityState==="hidden")clear();else void verify();};
     void verify();window.addEventListener("focus",wake);window.addEventListener("pageshow",wake);window.addEventListener("pagehide",clear);document.addEventListener("visibilitychange",wake);
-    return()=>{active=false;verification.current++;controller?.abort();window.removeEventListener("focus",wake);window.removeEventListener("pageshow",wake);window.removeEventListener("pagehide",clear);document.removeEventListener("visibilitychange",wake);};
+    return()=>{active=false;verification.current++;flight.cancel();window.removeEventListener("focus",wake);window.removeEventListener("pageshow",wake);window.removeEventListener("pagehide",clear);document.removeEventListener("visibilitychange",wake);};
   },[area,router,sessionId,sessionPending,sessionError,revision]);
+  useEffect(()=>{try{const saved=localStorage.getItem("dineflow-locale");if(isLocale(saved))setRememberedLocale(saved);}catch{}},[]);
   useEffect(()=>{
-    document.documentElement.dir=direction(locale);
-    document.documentElement.lang=locale;
-    localStorage.setItem("dineflow-locale",locale);
-  },[locale]);
+    if(!workspace)return;
+    setRememberedLocale(workspace.locale);
+    document.documentElement.dir=direction(workspace.locale);
+    document.documentElement.lang=workspace.locale;
+    try{localStorage.setItem("dineflow-locale",workspace.locale);}catch{/* Storage disabled */}
+  },[workspace]);
 
   // Keep the desktop rail preference and individual section states across routes/reloads.
   useEffect(()=>{

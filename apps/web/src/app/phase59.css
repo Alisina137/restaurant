@@ -1,0 +1,8 @@
+/* Phase 59: preserve readable Arabic-script shaping and narrow layouts. */
+html[dir="rtl"] :where(.auth-copy h1,.page-heading h1,.eyebrow,.workspace-crumbs,.sidebar-caption,.large-brand){letter-spacing:normal}
+:where(.p59-mobile-access,.workspace-header-left,.header-heading,.cw-tools){min-width:0}
+.p59-mobile-access{width:min(100%,32rem);overflow-wrap:anywhere}
+.p59-notice-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+:where(.p59-mobile-access,.auth-layout) :where(button,a,label){overflow-wrap:anywhere}
+html[dir="rtl"] :where(input[type="email"],input[type="tel"],input[type="password"]){direction:ltr;text-align:left}
+@media(max-width:420px){.p59-mobile-access{max-width:calc(100% - 24px)}.p59-mobile-access .button{white-space:normal;min-height:48px}}

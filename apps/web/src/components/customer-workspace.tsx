@@ -3,7 +3,7 @@ import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 
 import Link from "next/link";
 import {usePathname} from "next/navigation";
 import {Compass,Receipt,CalendarDays,Heart,UserRound,UtensilsCrossed,ShieldCheck,CloudOff} from "lucide-react";
-import {customerAccess,customerCopy,customerWebPaths,customerWebTab,customerWorkspaceCopy,direction,type CustomerAccess,type CustomerWebTab} from "@dineflow/shared";
+import {customerAccess,customerCopy,customerWebPaths,customerWebTab,customerWorkspaceCopy,direction,createReadFlight,type CustomerAccess,type CustomerWebTab} from "@dineflow/shared";
 import {AuthLanguage,AuthLocaleProvider,useAuthLocale} from "@/components/ui/auth-ui";
 import {authClient} from "@/lib/auth-client";
 import {api,ApiError} from "@/lib/context";
@@ -15,17 +15,18 @@ function CustomerIdentityProvider({children}:{children:ReactNode}){
  const {data,isPending,error}=authClient.useSession(),id=data?.user.id??null;
  const path=usePathname(),[revision,setRevision]=useState(0),seq=useRef(0);
  const [result,setResult]=useState<{id:string|null;path:string;state:CustomerAccess;person:CustomerIdentity|null}>({id:null,path:"",state:"checking",person:null});
- useEffect(()=>{let active=true;let controller:AbortController|undefined;
- function clear(){seq.current++;controller?.abort();setResult({id,path,state:"checking",person:null});}
- async function verify(){clear();const n=seq.current;if(!active||document.visibilityState==="hidden"||isPending)return;
- if(!id){setResult({id,path,state:error?"unavailable":"guest",person:null});return;}controller=new AbortController();
+ useEffect(()=>{let active=true;const flight=createReadFlight();
+ function clear(){seq.current++;flight.cancel();setResult({id,path,state:"checking",person:null});}
+ async function verify(){if(!active||document.visibilityState==="hidden"||isPending){clear();return;}
+ const controller:AbortController|null=flight.start();if(!controller)return;const n=++seq.current;setResult({id,path,state:"checking",person:null});
+ if(!id){setResult({id,path,state:error?"unavailable":"guest",person:null});flight.finish(controller);return;}
  let state:CustomerAccess,person:CustomerIdentity|null=null;
  try{const value=await (await api("/api/customer/me",{signal:controller.signal})).json() as CustomerIdentity;state=customerAccess(id,value);if(state==="customer")person=value;}
  catch(e){state=customerAccess(id,undefined,e instanceof ApiError?e.status:undefined);}
- if(active&&seq.current===n)setResult({id,path,state,person});}
+ if(active&&seq.current===n&&flight.isCurrent(controller))setResult({id,path,state,person});flight.finish(controller);}
  const wake=()=>{if(document.visibilityState==="hidden")clear();else void verify();};
  void verify();window.addEventListener("focus",wake);window.addEventListener("pageshow",wake);window.addEventListener("pagehide",clear);document.addEventListener("visibilitychange",wake);
- return()=>{active=false;seq.current++;controller?.abort();window.removeEventListener("focus",wake);window.removeEventListener("pageshow",wake);window.removeEventListener("pagehide",clear);document.removeEventListener("visibilitychange",wake);};
+ return()=>{active=false;seq.current++;flight.cancel();window.removeEventListener("focus",wake);window.removeEventListener("pageshow",wake);window.removeEventListener("pagehide",clear);document.removeEventListener("visibilitychange",wake);};
  },[id,isPending,error,path,revision]);
  const state=isPending||result.id!==id||result.path!==path?"checking":result.state;
  return <IdentityContext.Provider value={{state,person:state==="customer"?result.person:null,refresh:()=>setRevision(v=>v+1)}}>{children}</IdentityContext.Provider>;

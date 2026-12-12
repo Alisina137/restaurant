@@ -2,7 +2,7 @@ import {useCallback,useRef,useState,type ReactNode} from "react";
 import {ActivityIndicator,AppState,Pressable,StyleSheet,Text,View} from "react-native";
 import {router,useFocusEffect} from "expo-router";
 import {Ionicons} from "@expo/vector-icons";
-import {customerAccess,customerCopy,customerTabPaths,customerWorkspaceCopy,direction,type CustomerAccess} from "@dineflow/shared";
+import {customerAccess,customerCopy,customerTabPaths,customerWorkspaceCopy,direction,createReadFlight,type CustomerAccess} from "@dineflow/shared";
 import {authClient} from "./auth-client";
 import {floorRequest,FloorRequestError} from "./floor-api";
 import {useLocale} from "./locale";
@@ -16,13 +16,13 @@ export function CustomerGate({children}:{children:ReactNode}){
  const [result,setResult]=useState<{id:string|null;state:CustomerAccess}>({id:null,state:"checking"}),[retry,setRetry]=useState(0);
  const seq=useRef(0);
  useFocusEffect(useCallback(()=>{
-  let active=true;
-  async function verify(){const n=++seq.current;setResult({id,state:"checking"});if(isPending)return;if(!id){setResult({id,state:"guest"});return;}
-   let state:CustomerAccess;try{state=customerAccess(id,await floorRequest<CustomerIdentity>("/api/customer/me"));}catch(e){state=customerAccess(id,undefined,e instanceof FloorRequestError?e.status:undefined);}
-   if(active&&seq.current===n)setResult({id,state});
+  let active=true;const flight=createReadFlight();
+  async function verify(){if(!active||AppState.currentState==="background")return;if(isPending){setResult({id,state:"checking"});return;}const ticket=flight.start();if(!ticket)return;const n=++seq.current;setResult({id,state:"checking"});if(!id){setResult({id,state:"guest"});flight.finish(ticket);return;}
+   let state:CustomerAccess;try{state=customerAccess(id,await floorRequest<CustomerIdentity>("/api/customer/me",{signal:ticket.signal}));}catch(e){state=customerAccess(id,undefined,e instanceof FloorRequestError?e.status:undefined);}
+   if(active&&seq.current===n&&flight.isCurrent(ticket))setResult({id,state});flight.finish(ticket);
   }
-  void verify();const sub=AppState.addEventListener("change",s=>{if(s==="active")void verify();else{seq.current++;if(active)setResult({id,state:"checking"});}});
-  return()=>{active=false;seq.current++;sub.remove();setResult({id,state:"checking"});};
+  void verify();const sub=AppState.addEventListener("change",s=>{if(s==="active")void verify();else{seq.current++;flight.cancel();if(active)setResult({id,state:"checking"});}});
+  return()=>{active=false;seq.current++;flight.cancel();sub.remove();setResult({id,state:"checking"});};
  },[id,isPending,retry]));
  const state=isPending||result.id!==id?"checking":result.state;
  if(state==="customer"&&id)return <View key={id} style={{flex:1}}>{children}</View>;
