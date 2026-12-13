@@ -23,7 +23,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push' &&
+        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
         github.event.workflow_run.head_branch == 'main' &&
         github.event.workflow_run.head_sha == github.sha &&
         contains(github.event.workflow_run.head_commit.message, '[build-dine-apk]')))
@@ -104,6 +104,8 @@ jobs:
           test -x "$sdk/build-tools/36.0.0/apksigner"
       - name: Compile Gradle release APK (no signing secrets in build environment)
         working-directory: apps/mobile/android
+        env:
+          NODE_ENV: production
         run: ./gradlew :app:assembleRelease --no-daemon
       - name: Sign and verify with existing certificate
         env:
