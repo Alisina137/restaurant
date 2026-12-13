@@ -25,13 +25,22 @@ jobs:
       - name: Resolve only reviewed native dependency pins
         run: |
           set -euo pipefail
-          pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile
+          pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile --force
+          if grep -Eq 'react-native-reanimated@4\.8\.|react-native-worklets@0\.14\.|react-native-gesture-handler@3\.|@react-native/metro-config@0\.89\.' pnpm-lock.yaml; then
+            echo 'Old auto-installed peer resolutions remain; regenerating from pinned manifests'
+            rm pnpm-lock.yaml
+            pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile
+          fi
           git diff --stat -- pnpm-lock.yaml
           test "$(git diff --name-only)" = "pnpm-lock.yaml"
           for pin in react-native-reanimated@4.5.1 react-native-worklets@0.10.1 react-native-gesture-handler@2.32.0 react-native-screens@4.26.0 react-native-safe-area-context@5.7.0; do
             grep -F "  ${pin}:" pnpm-lock.yaml
           done
-          ! grep -Eq 'react-native-reanimated@4\.8\.|react-native-worklets@0\.14\.|react-native-gesture-handler@3\.' pnpm-lock.yaml
+          if grep -Eq 'react-native-reanimated@4\.8\.|react-native-worklets@0\.14\.|react-native-gesture-handler@3\.|@react-native/metro-config@0\.89\.' pnpm-lock.yaml; then
+            echo 'Incompatible native peer remains'; exit 1
+          fi
+          grep -F "  '@react-native/metro-config@0.86.3':" pnpm-lock.yaml
+          pnpm install --lockfile-only --ignore-scripts --frozen-lockfile
       - name: Commit generated lockfile and dispatch full verification
         env:
           GH_TOKEN: ${{ github.token }}
