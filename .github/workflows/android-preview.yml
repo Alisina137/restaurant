@@ -85,16 +85,23 @@ jobs:
           writeFileSync(path,JSON.stringify(app,null,2)+'\n');
           NODE
           pnpm --filter @dineflow/mobile exec expo prebuild --platform android --no-install --clean
-      - name: Set up Android SDK command-line tools
-        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
-        with:
-          log-accepted-android-sdk-licenses: false
       - name: Install required Android build tools
         shell: bash
         run: |
           set -euo pipefail
-          command -v sdkmanager
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$manager" ]]; then
+            manager="$(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' -type f -executable | sort -V | tail -n 1)"
+          fi
+          [[ -x "$manager" ]] || { echo 'Android SDK command-line tools not found'; exit 1; }
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          dirname "$manager" >> "$GITHUB_PATH"
+          "$manager" --sdk_root="$sdk" --version
+          "$manager" --sdk_root="$sdk" --licenses < <(yes) >/dev/null
+          "$manager" --sdk_root="$sdk" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" < <(yes)
+          test -x "$sdk/build-tools/36.0.0/apksigner"
       - name: Compile Gradle release APK (no signing secrets in build environment)
         working-directory: apps/mobile/android
         run: ./gradlew :app:assembleRelease --no-daemon
