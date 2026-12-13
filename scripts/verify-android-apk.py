@@ -15,9 +15,11 @@ def inspect(apk, signature, badging, manifest, resources, expected_cert, commit)
     certs = re.findall(r"Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", signature)
     require(len(certs) == 1 and certs[0].lower() == expected_cert.lower(), "APK signing identity mismatch")
     package = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging)
+    label = re.search(r"(?m)^application-label:'([^']+)'", badging)
+    require(label and label.group(1) == "Dine", "Android launcher label must be Dine")
     minimum = re.search(r"sdkVersion:'(\d+)'", badging)
     target = re.search(r"targetSdkVersion:'(\d+)'", badging)
-    require(package and package.group(1) == "com.dineflow.waiter" and package.group(3) == "0.1.0", "Unexpected package or app version")
+    require(package and package.group(1) == "com.dineflow.waiter" and package.group(3) == "0.1.0" and int(package.group(2)) >= 2, "Unexpected package or app version")
     require(minimum and target and int(minimum.group(1)) <= 33 <= int(target.group(1)), "Android 13 support must be preserved")
     require("expo.modules.updates.EXPO_UPDATE_URL" in manifest and "https://u.expo.dev/4175e521-e007-4ee0-814a-5715d8ed5b32" in manifest, "Missing original Expo update URL")
     require("UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY" in manifest and re.search(r'expo-channel-name.{0,16}preview', manifest), "Missing preview channel")
@@ -32,7 +34,7 @@ def inspect(apk, signature, badging, manifest, resources, expected_cert, commit)
         require("arm64-v8a" in abis and "armeabi-v7a" in abis, "Both ARM device ABIs required")
     with apk.open("rb") as stream:
         sha = hashlib.file_digest(stream, "sha256").hexdigest()
-    return {"commit":commit,"package":package.group(1),"versionCode":int(package.group(2)),"versionName":package.group(3),
+    return {"commit":commit,"package":package.group(1),"versionCode":int(package.group(2)),"versionName":package.group(3),"label":label.group(1),
             "runtime":"0.1.0","channel":"preview","minSdk":int(minimum.group(1)),"targetSdk":int(target.group(1)),
             "abis":abis,"bytes":apk.stat().st_size,"sha256":sha,"certificateSha256":certs[0].lower(),
             "signatureVerified":True,"physicalInstallVerified":False}

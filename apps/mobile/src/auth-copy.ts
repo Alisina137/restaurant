@@ -3,7 +3,7 @@ import {API_URL} from "./auth-client";
 
 const copy={
  en:{
-  forgot:"Forgot password?",resetTitle:"Recover account",resetHint:"Enter your email. If it belongs to a DineFlow account, a reset email will be requested.",
+  forgot:"Forgot password?",resetTitle:"Recover account",resetHint:"Enter your email. If it belongs to a Dine account, a reset email will be requested.",
   send:"Request reset link",done:"If an account exists, the email has been requested. Open the link on the web to set a new password.",
   email:"Email address",back:"Back to sign in",show:"Show password",hide:"Hide password",
   unverified:"Your email must be verified before you sign in.",resend:"Resend verification",sent:"Verification email requested. Check your inbox.",

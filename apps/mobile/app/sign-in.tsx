@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image } from "react-native";
 import { router } from "expo-router";
 import {Ionicons} from "@expo/vector-icons";
 import { direction, t, restaurantLoginUsername, mobileEntryCopy, experienceCopy, type Locale } from "@dineflow/shared";
@@ -60,7 +60,7 @@ export default function SignIn() {
   }
   return <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.root}>
-      <View style={styles.topAccent}><View style={styles.logo}><Text style={styles.logoText}>D</Text></View><Text style={styles.brand}>DineFlow</Text>
+      <View style={styles.topAccent}><View style={styles.logo}><Image source={require("../assets/dine-icon.png")} style={{width:64,height:64,borderRadius:16}} accessibilityLabel="Dine"/></View><Text style={styles.brand}>Dine</Text>
         <Text style={styles.topDescription}>{copy.operations}</Text></View>
       <View style={styles.sheet}>
         <Text style={[styles.title, { textAlign: rtl ? "right" : "left" }]}>{t(locale, "welcome")}</Text>
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: theme.background },
   root: { flexGrow: 1, backgroundColor: theme.background },
   topAccent: { minHeight: 240, backgroundColor: theme.brand, paddingTop: 76, alignItems: "center", justifyContent: "center" },
-  logo: { width: 64, height: 64, borderRadius: 22, backgroundColor: theme.gold, alignItems: "center", justifyContent: "center" },
+  logo: { width: 64, height: 64, borderRadius: 22, backgroundColor: theme.surface, alignItems: "center", justifyContent: "center" },
   logoText: { fontSize: 34, fontWeight: "900", color: theme.brandDark },
   brand: { color: "white", fontSize: 27, fontWeight: "800", marginTop: 11 },
   topDescription: { color: "#B4DFD2", fontSize: 10, letterSpacing: 0, fontWeight: "700", marginTop: 5 },

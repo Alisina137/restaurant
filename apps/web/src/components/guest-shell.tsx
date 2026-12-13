@@ -81,7 +81,7 @@ export function GuestShell({visit,children}:{visit:string;children:ReactNode}){
  const stale=useMemo(()=>!catalog||cart.lines.some(l=>cost(l,catalog)===null),[cart,catalog]);
  const units=cart.lines.reduce((n,l)=>n+l.quantity,0);
  if(!hydrated||loading&&!catalog)return <div className="guest-app"><div className="guest-loading">
-    <div className="guest-brand"><UtensilsCrossed size={22}/> DineFlow</div>
+    <div className="guest-brand"><img src="/dine-icon.png" alt="" width={32} height={32} style={{borderRadius:8}}/> Dine</div>
     <span className="guest-spinner"/><p>{g7(locale,"loading")}</p></div></div>;
  if(!session)return <div className="guest-app guest-expired">
    <div className="guest-hero-symbol"><ShieldCheck size={32}/></div>
@@ -96,7 +96,7 @@ export function GuestShell({visit,children}:{visit:string;children:ReactNode}){
  return <GuestContext.Provider value={state}>
    <div className="guest-app" dir={direction(locale)}>
     <header className="guest-topbar">
-      <Link href={base+"/menu"} className="guest-logo"><span><UtensilsCrossed size={22}/></span><strong>DineFlow</strong></Link>
+      <Link href={base+"/menu"} className="guest-logo"><span><img src="/dine-icon.png" alt="" width={32} height={32} style={{borderRadius:8}}/></span><strong>Dine</strong></Link>
       <label className="guest-lang" aria-label={g7(locale,"language")}>
        <select aria-label={g7(locale,"language")} value={locale} onChange={e=>setLocale(e.target.value as Locale)}>
         <option value="fa-AF">دری</option><option value="ps-AF">پښتو</option><option value="en">English</option>

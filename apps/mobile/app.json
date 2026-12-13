@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "DineFlow Waiter",
+    "name": "Dine",
     "slug": "dineflow-waiter",
     "scheme": "dineflow",
     "version": "0.1.0",
@@ -14,7 +14,12 @@
       "typedRoutes": true
     },
     "android": {
-      "package": "com.dineflow.waiter"
+      "package": "com.dineflow.waiter",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/dine-adaptive.png",
+        "backgroundColor": "#FFFFFF"
+      }
     },
     "ios": {
       "bundleIdentifier": "com.dineflow.waiter"
@@ -32,6 +37,7 @@
       "eas": {
         "projectId": "4175e521-e007-4ee0-814a-5715d8ed5b32"
       }
-    }
+    },
+    "icon": "./assets/dine-icon.png"
   }
 }

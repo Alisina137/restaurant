@@ -39,7 +39,7 @@ function ActivateAccountContent(){
  }
  return <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS==="ios"?"padding":undefined}>
   <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.root}>
-   <View style={styles.hero}><Text style={styles.brand}>DineFlow</Text>
+   <View style={styles.hero}><Text style={styles.brand}>Dine</Text>
     <Text style={styles.title}>{words("Secure your new account",
      "حساب جدید خود را امن سازید","خپل نوی حساب خوندي کړئ")}</Text>
     <Text style={styles.info}>{words(

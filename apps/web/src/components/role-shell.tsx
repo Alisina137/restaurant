@@ -200,10 +200,10 @@ export function RoleShell({children}:{children:React.ReactNode}){
       className="sidebar workspace-sidebar" aria-label={navigationText}
       role={drawerOpen?"dialog":"complementary"} aria-modal={drawerOpen?"true":undefined}>
       <div className="workspace-sidebar-top">
-        <Link className="sidebar-brand" href={root} title="DineFlow"
-          aria-label="DineFlow" onClick={()=>setDrawerOpen(false)}>
-          <span className="brand-mark"><UtensilsCrossed size={20}/></span>
-          <strong>DineFlow</strong>
+        <Link className="sidebar-brand" href={root} title="Dine"
+          aria-label="Dine" onClick={()=>setDrawerOpen(false)}>
+          <span className="brand-mark"><img src="/dine-icon.png" alt="" width={32} height={32} style={{borderRadius:8}}/></span>
+          <strong>Dine</strong>
         </Link>
         <button type="button" className="workspace-sidebar-close" aria-label={closeText}
           title={closeText} onClick={()=>setDrawerOpen(false)}><X size={20}/></button>
@@ -271,7 +271,7 @@ export function RoleShell({children}:{children:React.ReactNode}){
           </button>
           <div className="header-heading">
             <div className="workspace-crumbs" aria-label={label(locale,"Location","موقعیت","ځای")}>
-              <span>{workspace?.tenantName??"DineFlow"}</span>
+              <span>{workspace?.tenantName??"Dine"}</span>
               {rtl?<ChevronLeft size={14} aria-hidden="true"/>:<ChevronRight size={14} aria-hidden="true"/>}
               <span>{active?.group.label??t(locale,"workspace")}</span>
             </div>

@@ -23,8 +23,9 @@ import "./phase59.css";
 import {InteractionProvider} from "@/components/ui/interaction-provider";
 import type { Metadata } from "next";
 export const metadata: Metadata = {
-  title: "DineFlow | Restaurant workspace",
-  description: "Secure restaurant workspace for service teams."
+  title: "Dine | Restaurant workspace",
+  description: "Secure restaurant workspace for service teams.",
+  icons: { icon: "/dine-icon.png" }
 };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

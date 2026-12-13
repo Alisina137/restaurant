@@ -15,7 +15,7 @@ const messages = {
   checkEmailTitle:"Check your email",checkEmailHint:"Verify your email first, then sign in to finish restaurant setup.",
   verificationHelp:"Didn't receive it? Check spam or resend from the verification screen.",
   fullName:"Full name",nameError:"Enter a name between 2 and 80 characters.",saveProfile:"Save profile",profileSaved:"Profile updated.",
-  accountSettings:"Account settings",editProfile:"Your profile",editProfileHint:"Update the name colleagues see in DineFlow.",
+  accountSettings:"Account settings",editProfile:"Your profile",editProfileHint:"Update the name colleagues see in Dine.",
   accountSecurity:"Password & security",securityHint:"Protect your account and manage signed-in devices.",
   changePassword:"Change password",passwordChanged:"Password changed. Other sessions were signed out.",
   noChange:"Make a change before saving.",sessions:"Active sessions",sessionsHint:"Review devices with access to your account.",

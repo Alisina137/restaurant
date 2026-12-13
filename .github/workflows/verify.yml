@@ -85,6 +85,8 @@ jobs:
       - run: pnpm phase58:verify
       - run: pnpm phase59:verify
       - run: pnpm phase60:verify
+      - name: Verify Dine branding and identity preservation
+        run: node scripts/verify-dine-brand.mjs
       - name: Verify APK evidence parser and signing script (no build or credentials)
         run: |
           python3 -m unittest discover -s scripts -p 'test_verify_android_apk.py'

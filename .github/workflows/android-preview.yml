@@ -64,6 +64,8 @@ jobs:
           const path='apps/mobile/app.json',app=JSON.parse(readFileSync(path,'utf8')),expo=app.expo;
           assert.equal(expo.android.package,'com.dineflow.waiter');
           assert.equal(expo.version,'0.1.0');
+          assert.equal(expo.name,'Dine');
+          assert.ok(expo.android.versionCode>=2);
           assert.equal(expo.runtimeVersion.policy,'appVersion');
           assert.equal(expo.updates.url,'https://u.expo.dev/4175e521-e007-4ee0-814a-5715d8ed5b32');
           assert.equal(expo.updates.checkAutomatically,'ON_LOAD');
@@ -91,7 +93,7 @@ jobs:
       - name: Upload only verified signed APK and public metadata
         uses: actions/upload-artifact@v4
         with:
-          name: DineFlow-Android-${{ github.sha }}
+          name: Dine-Android-${{ github.sha }}
           path: |
             ${{ runner.temp }}/dineflow-apk/DineFlow.apk
             ${{ runner.temp }}/dineflow-apk/apk-metadata.json

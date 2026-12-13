@@ -84,7 +84,7 @@ export default function LoginPage(){
  const arrow=direction(locale)==="rtl"?<ArrowLeft size={18}/>:<ArrowRight size={18}/>;
  return <main className="auth-layout p18-auth-layout" dir={direction(locale)}>
    <section className="auth-intro">
-     <div className="auth-brand"><span className="brand-mark"><UtensilsCrossed size={25}/></span><span>DineFlow</span></div>
+     <div className="auth-brand"><span className="brand-mark"><img src="/dine-icon.png" alt="" width={44} height={44} style={{borderRadius:10}}/></span><span>Dine</span></div>
      <div className="auth-copy">
        <span className="eyebrow">RESTAURANT OPERATIONS</span>
        <h1>{t(locale,"welcome")}<span className="accent-dot">.</span></h1>

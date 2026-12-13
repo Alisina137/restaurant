@@ -401,3 +401,8 @@ Ensure `apps/api/.env`, `apps/web/.env.local`, `apps/mobile/.env` exist and cont
 - Cancel abandoned startup identity requests. Added Windows ADB/ZIP/hash diagnosis with optional explicit data-preserving install (no uninstall or downgrade).
 - Prepared manually dispatched GitHub Actions/Gradle signed Android preview pipeline under SDW v10; requires reviewed lockfile, exact green main revision, original signing key and expected certificate. No EAS cloud build, new signing identity, or native dependency change. Pipeline not executed; metadata tests are synthetic. Actual APK verification and physical installation remain mandatory when replacement is justified.
 - No schema change. Maintain exact-SHA CI/Render evidence and all Phase 44 external manual/financial/restore gates. Phase 60 checklist in docs/PHASE-60-ACCEPTANCE.md remains HOLD until live HTTPS, OTA, device and real independent acceptance evidence exists.
+
+
+## Dine branding update after Phase 60
+- User-selected D-shaped cloche and meal emblem; wordmark excluded from icon. Monochrome PNG assets and adaptive foreground, visible web/mobile branding and browser favicon. Public display name is Dine. Technical repository, API URL, package ID, Expo project, slug, scheme, signing identity and runtime policy remain unchanged.
+- Android versionCode 2 for next signed binary (previous known versionCode 1); verify against actual installed version before release. Current binary still displays old launcher label/icon until a compatible signed APK is installed. OTA may update JavaScript branding, not native launcher resources. Do not launch a native build until original signing credentials, reviewed lockfile and build allowance are verified. No database migration.

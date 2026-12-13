@@ -11,7 +11,7 @@ spec.loader.exec_module(module)
 
 CERT="a"*64
 SIGNATURE="Signer #1 certificate SHA-256 digest: "+CERT
-BADGING="package: name='com.dineflow.waiter' versionCode='1' versionName='0.1.0'\nsdkVersion:'24'\ntargetSdkVersion:'36'"
+BADGING="package: name='com.dineflow.waiter' versionCode='2' versionName='0.1.0'\nsdkVersion:'24'\ntargetSdkVersion:'36'\napplication-label:'Dine'"
 MANIFEST='expo.modules.updates.EXPO_UPDATE_URL https://u.expo.dev/4175e521-e007-4ee0-814a-5715d8ed5b32\nUPDATES_CONFIGURATION_REQUEST_HEADERS_KEY {"expo-channel-name":"preview"}\nEXPO_RUNTIME_VERSION @0x7f120001'
 RESOURCES='spec resource 0x7f120001 com.dineflow.waiter:string/expo_runtime_version: flags=0x00\nresource 0x7f120001 com.dineflow.waiter:string/expo_runtime_version: t=0x03\n  (string8) "0.1.0"\n'
 

@@ -32,7 +32,7 @@ export default function ForgotPasswordPage(){
   }
   return <main className="auth-layout p18-auth-layout" dir={direction(locale)}>
     <section className="auth-intro"><div className="auth-brand">
-      <span className="brand-mark"><UtensilsCrossed size={25}/></span>DineFlow
+      <span className="brand-mark"><img src="/dine-icon.png" alt="" width={44} height={44} style={{borderRadius:10}}/></span>Dine
     </div><div className="auth-copy"><span className="eyebrow">ACCOUNT SECURITY</span>
       <h1>{au(locale,"forgotTitle")}</h1><p>{au(locale,"forgotHint")}</p>
       <div className="auth-benefit"><ShieldCheck size={20}/>{au(locale,"securityHint")}</div>
