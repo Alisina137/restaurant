@@ -1,5 +1,9 @@
 name: Build signed Android preview (SDW v10)
 on:
+  workflow_run:
+    workflows: [Verify DineFlow]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       reviewed_sha:
@@ -14,7 +18,15 @@ concurrency:
   cancel-in-progress: false
 jobs:
   apk:
-    if: github.ref == 'refs/heads/main'
+    # A marked main commit explicitly requests one build after successful CI.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_sha == github.sha &&
+        contains(github.event.workflow_run.head_commit.message, '[build-dine-apk]')))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -24,7 +36,7 @@ jobs:
     steps:
       - name: Require exact verified main and existing signing materials
         env:
-          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          REVIEWED_SHA: ${{ inputs.reviewed_sha || github.event.workflow_run.head_sha }}
           GH_TOKEN: ${{ github.token }}
           KEYSTORE_B64: ${{ secrets.DINEFLOW_ANDROID_KEYSTORE_B64 }}
           KS_PASSWORD: ${{ secrets.DINEFLOW_ANDROID_KEYSTORE_PASSWORD }}
@@ -73,10 +85,15 @@ jobs:
           writeFileSync(path,JSON.stringify(app,null,2)+'\n');
           NODE
           pnpm --filter @dineflow/mobile exec expo prebuild --platform android --no-install --clean
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          log-accepted-android-sdk-licenses: false
       - name: Install required Android build tools
         shell: bash
         run: |
           set -euo pipefail
+          command -v sdkmanager
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
       - name: Compile Gradle release APK (no signing secrets in build environment)
         working-directory: apps/mobile/android
