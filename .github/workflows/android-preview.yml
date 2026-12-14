@@ -106,7 +106,14 @@ jobs:
         working-directory: apps/mobile/android
         env:
           NODE_ENV: production
-        run: ./gradlew :app:assembleRelease --no-daemon
+        shell: bash
+        run: |
+          set -euo pipefail
+          free -h
+          df -h .
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --no-parallel \
+            '-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8' \
+            -Pkotlin.compiler.execution.strategy=in-process --stacktrace
       - name: Sign and verify with existing certificate
         env:
           KEYSTORE_B64: ${{ secrets.DINEFLOW_ANDROID_KEYSTORE_B64 }}
@@ -125,3 +132,41 @@ jobs:
             ${{ runner.temp }}/dineflow-apk/apk-metadata.json
           if-no-files-found: error
           retention-days: 1
+
+  publish-preview:
+    name: Publish verified direct mobile download
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dine-Android-${{ github.sha }}
+          path: verified-apk
+      - name: Verify transferred APK and publish preview release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd verified-apk
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          metadata = json.loads(Path('apk-metadata.json').read_text())
+          with Path('DineFlow.apk').open('rb') as stream:
+              digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+          assert digest == metadata['sha256']
+          assert metadata['commit'] == os.environ['GITHUB_SHA']
+          assert metadata['label'] == 'Dine' and metadata['signatureVerified'] is True
+          assert metadata['package'] == 'com.dineflow.waiter'
+          PY
+          mv DineFlow.apk Dine.apk
+          tag="dine-android-preview-${GITHUB_SHA:0:12}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Preview release already exists; refusing to replace published assets'; exit 1
+          fi
+          gh release create "$tag" Dine.apk apk-metadata.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Dine Android preview ${GITHUB_SHA:0:12}" --notes "Signed and checksum-verified Android preview; physical-device acceptance remains pending."
+          echo "Download: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Dine.apk" >> "$GITHUB_STEP_SUMMARY"
